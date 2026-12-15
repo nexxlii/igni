@@ -8,6 +8,9 @@ const { usernameProblem, nicknameProblem, cleanNickname } = names;
 const { checkItem, checkTask, checkNotebook, checkPage, checkGrade, notesText, enoughNotes, quizPrompt, readQuiz, checkAnswer, gradePrompt, readGrade } = checks;
 const { aiTask, gradesFor } = tasks;
 const { newProfile, track, view, checkStyle, cleanProfile, goodDay } = game;
+// The one account that can see every user and ban/remove people. Change this to make a different username the admin.
+const ADMIN = 'test5';
+const isAdmin = (u) => !!u && u.username.toLowerCase() === ADMIN;
 
 const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000;
 const LISTS = {
@@ -21,14 +24,17 @@ const LISTS = {
 // ---------- Database: made the first time someone opens the site ----------
 let ready;
 const setUp = (db) => (ready ||= db.batch([
-  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, nickname TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, nickname TEXT, created_at INTEGER NOT NULL, banned INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 1)`,
   `CREATE TABLE IF NOT EXISTS hits (key TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS friends (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, friend_id))`,
   ...Object.keys(LISTS).flatMap((name) => [
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
-].map((s) => db.prepare(s))).catch((e) => { ready = undefined; throw e; }));
+].map((s) => db.prepare(s)))
+  .then(async (r) => { try { await db.prepare('ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0').run(); } catch { /* column already there */ } return r; })
+  .catch((e) => { ready = undefined; throw e; }));
 
 class Problem extends Error {
   constructor(status, message, field) { super(message); this.status = status; this.field = field; }
@@ -71,6 +77,7 @@ class Visit {
     return t ? this.one('SELECT u.id, u.username, u.nickname FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
   }
   async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
+  async mustBeAdmin() { const u = await this.mustBeIn(); if (!isAdmin(u)) throw new Problem(403, 'Not allowed.'); return u; }
   cookie(value, age) { return { 'Set-Cookie': `session=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${this.url.protocol === 'https:' ? '; Secure' : ''}` }; }
   async startSession(id) {
     const t = randomBytes(32).toString('hex'), now = Date.now();
@@ -135,7 +142,7 @@ function replyOf(r) {
 }
 
 const api = {
-  'GET /api/me': async (v) => { const u = await v.who(); return ok({ username: u?.username ?? null, nickname: u?.nickname ?? null }); },
+  'GET /api/me': async (v) => { const u = await v.who(); return ok({ username: u?.username ?? null, nickname: u?.nickname ?? null, admin: isAdmin(u) }); },
   'GET /api/name': async (v) => {
     const name = v.url.searchParams.get('username'), problem = usernameProblem(name);
     return ok({ available: !problem && !await v.one('SELECT 1 AS x FROM users WHERE username = ?', name), problem });
@@ -158,8 +165,9 @@ const api = {
     const wait = 'Too many tries. Wait 15 minutes, then try again.', mine = `login:${v.ip}:${username.toLowerCase()}`;
     await v.limit(`login:${v.ip}`, 200, MIN15, wait);
     await v.limit(mine, 10, MIN15, wait);
-    const user = await v.one('SELECT id, username, password_hash FROM users WHERE username = ?', username);
+    const user = await v.one('SELECT id, username, password_hash, banned FROM users WHERE username = ?', username);
     if (!matches(key, user ? user.password_hash : NOBODY) || !user) throw no();
+    if (user.banned) throw new Problem(403, 'This account has been banned.');
     await v.run('DELETE FROM hits WHERE key = ?', mine);
     return ok({ username: user.username }, await v.startSession(user.id));
   },
@@ -180,11 +188,79 @@ const api = {
     await v.limit(`delete:${u.id}`, 10, MIN15, 'Too many tries. Wait 15 minutes, then try again.');
     const row = await v.one('SELECT password_hash FROM users WHERE id = ?', u.id);
     if (!isKey(key) || !matches(key, row.password_hash)) throw new Problem(401, 'That password isn’t right.', 'password');
-    await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id)).concat(v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
+    await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id))
+      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
     return ok({}, v.cookie('', 0));
   },
 
   'GET /api/profile': async (v) => { const u = await v.mustBeIn(); return ok(view((await v.profile(u)).p, dayOf(v.url.searchParams.get('day')), true)); },
+  'GET /api/leaderboard': async (v) => {
+    const u = await v.who();
+    const day = dayOf(null);
+    const rows = await v.all('SELECT u.id, u.nickname, u.username, p.item FROM profiles p JOIN users u ON u.id = p.user_id LIMIT 500');
+    const out = [];
+    for (const r of rows) {
+      let p; try { p = JSON.parse(r.item); } catch { continue; }
+      let s; try { s = view(p, day, true); } catch { continue; }
+      out.push({ name: r.nickname || r.username, embers: s.embers, mins: s.mins, level: s.level, you: !!u && u.id === r.id });
+    }
+    return ok({ rows: out });
+  },
+  'GET /api/friends': async (v) => {
+    const u = await v.mustBeIn();
+    const day = dayOf(null);
+    const rows = await v.all('SELECT u.id, u.nickname, u.username, p.item FROM friends f JOIN users u ON u.id = f.friend_id LEFT JOIN profiles p ON p.user_id = u.id WHERE f.user_id = ? ORDER BY u.username', u.id);
+    const friends = rows.map((r) => {
+      let s = { embers: 0, mins: 0, level: 1 };
+      if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
+      return { name: r.nickname || r.username, username: r.username, embers: s.embers, mins: s.mins, level: s.level };
+    });
+    return ok({ friends });
+  },
+  'POST /api/friends/add': async (v) => {
+    const u = await v.mustBeIn(), { username } = await readJson(v.req);
+    const name = (username || '').trim();
+    const other = name && await v.one('SELECT id, username, nickname FROM users WHERE username = ?', name);
+    if (!other) throw new Problem(404, 'No player with that name. Check the spelling.');
+    if (other.id === u.id) throw new Problem(400, 'That’s you!');
+    await v.run('INSERT INTO friends (user_id, friend_id) VALUES (?, ?) ON CONFLICT DO NOTHING', u.id, other.id);
+    return ok({ name: other.nickname || other.username });
+  },
+  'POST /api/friends/remove': async (v) => {
+    const u = await v.mustBeIn(), { username } = await readJson(v.req);
+    await v.run('DELETE FROM friends WHERE user_id = ? AND friend_id = (SELECT id FROM users WHERE username = ?)', u.id, (username || '').trim());
+    return ok({});
+  },
+  // ---- Admin (only the account named by ADMIN below) ----
+  'GET /api/admin/users': async (v) => {
+    await v.mustBeAdmin();
+    const day = dayOf(null);
+    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.created_at, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.username');
+    const users = rows.map((r) => {
+      let s = { embers: 0, mins: 0, level: 1 };
+      if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
+      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, admin: r.username.toLowerCase() === ADMIN, joined: r.created_at };
+    });
+    return ok({ users });
+  },
+  'POST /api/admin/ban': async (v) => {
+    await v.mustBeAdmin();
+    const { username, banned } = await readJson(v.req), name = (username || '').trim();
+    if (name.toLowerCase() === ADMIN) throw new Problem(400, 'You can’t ban the admin account.');
+    await v.run('UPDATE users SET banned = ? WHERE username = ?', banned ? 1 : 0, name);
+    if (banned) await v.run('DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)', name); // kick them out now
+    return ok({});
+  },
+  'POST /api/admin/delete': async (v) => {
+    await v.mustBeAdmin();
+    const { username } = await readJson(v.req), name = (username || '').trim();
+    if (name.toLowerCase() === ADMIN) throw new Problem(400, 'You can’t delete the admin account here.');
+    const row = await v.one('SELECT id FROM users WHERE username = ?', name);
+    if (!row) throw new Problem(404, 'No such user.');
+    await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(row.id))
+      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(row.id, row.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(row.id)));
+    return ok({});
+  },
   'POST /api/track': async (v) => {
     const u = await v.mustBeIn(), { counts, day, quiz } = await readJson(v.req);
     return ok({ news: await v.changeProfile(u, (p) => track(p, counts, dayOf(day), true, quiz)) });

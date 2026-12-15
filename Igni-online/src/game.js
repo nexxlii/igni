@@ -114,7 +114,7 @@ const embersFor = (level) => 12.5 * level * (level - 1);
 const view = (p, day, ai) => {
   const t = p.today?.day === day ? p.today : { counts: {}, done: [] };
   const w = weeklyFor(weekOf(day), ai), week = p.week?.week === weekOf(day) ? p.week : { counts: {}, done: false }, level = levelAt(p.embers);
-  return { style: styleOf(p), embers: p.embers, level, next: embersFor(level + 1) - p.embers, part: (p.embers - embersFor(level)) / (embersFor(level + 1) - embersFor(level)),
+  return { style: styleOf(p), embers: p.embers, level, mins: p.stats.minutes || 0, next: embersFor(level + 1) - p.embers, part: (p.embers - embersFor(level)) / (embersFor(level + 1) - embersFor(level)),
     weekly: { text: w.text, event: w.event, goal: w.goal, n: Math.min(w.goal, week.counts[w.event] || 0), done: week.done, embers: WEEKLY_EMBERS }, lit: p.last === day, streak: p.last === day || p.last === dayBefore(day) ? p.streak : 0,
     missions: missionsFor(day, ai).map((m) => ({ text: m.text, event: m.event, goal: m.goal, n: Math.min(m.goal, t.counts[m.event] || 0), done: t.done.includes(m.text), embers: MISSION_EMBERS })),
     achievements: ACHIEVEMENTS.map((a) => ({ group: a.group, title: a.title, text: a.text, goal: a.goal, embers: a.embers, done: !!p.got[a.id], n: Math.min(a.goal, p.stats[a.event] || 0) })),

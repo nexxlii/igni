@@ -166,6 +166,9 @@
     <button type="button" id="helper-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6.500L20.500 12 14 14.500 12 21l-2-6.500L3.500 12 10 9.500z"/></svg><span>AI helper</span></button>
     <button type="button" data-sheet="missions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16.500a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9zM12 12v.01"/></svg><span>Missions</span><em id="mission-count" hidden></em></button>
     <button type="button" data-sheet="achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.500 5M17 6h3c0 3-1 4.500-3.500 5M12 15v5M8 20h8"/></svg><span>Achievements</span></button>
+    <button type="button" data-sheet="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3"/></svg><span>Leaderboard</span></button>
+    <button type="button" data-sheet="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M17 11a3 3 0 0 0 0-6M19 20c0-3-1.5-4.8-4-5.3"/></svg><span>Friends</span></button>
+    <button type="button" data-sheet="admin" id="admin-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></svg><span>Admin</span></button>
     <button type="button" data-sheet="customize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-8.500 5.500-3-3zM8.500 12.500C5 12.500 5.500 17 3.500 19c3 1.500 8 1 8-3.500"/></svg><span>Customize</span></button>
     <hr>
     <button type="button" id="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/></svg><span>Log out</span></button>
@@ -186,6 +189,23 @@
   <p class="hint" id="a-next"></p>
   <div class="tabs" id="a-tabs"></div>
   <ul class="goals" id="a-list"></ul>
+</dialog>
+<dialog class="sheet" id="board" aria-labelledby="board-t">
+  <div class="sheet-top"><h2 id="board-t">Leaderboard</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tabs" id="board-tabs"></div>
+  <ol class="board" id="board-list"></ol>
+  <p class="hint" id="board-note"></p>
+</dialog>
+<dialog class="sheet" id="admin" aria-labelledby="admin-t">
+  <div class="sheet-top"><h2 id="admin-t">Admin</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="hint">Everyone who uses Igni. You can ban someone (they can’t log in) or remove them. Passwords are encrypted and can’t be shown — that’s what keeps accounts safe.</p>
+  <input type="search" id="admin-search" class="focus-sub-text" placeholder="Search by name" autocomplete="off">
+  <ul class="admin-list" id="admin-list"></ul>
+</dialog>
+<dialog class="sheet" id="friends" aria-labelledby="friends-t">
+  <div class="sheet-top"><h2 id="friends-t">Friends</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <form id="friend-form" novalidate><div class="friend-add"><input id="friend-name" name="username" maxlength="20" autocomplete="off" placeholder="Add a friend by username"><button class="go" type="submit">Add</button></div><p class="note" id="friend-note" aria-live="polite"></p></form>
+  <ul class="friends" id="friends-list"></ul>
 </dialog>
 <dialog class="sheet" id="customize" aria-labelledby="customize-t">
   <div class="sheet-top"><h2 id="customize-t">Customize</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -211,6 +231,7 @@
     <ol class="focus-plan" id="focus-plan"></ol>
     <div class="focus-add" id="focus-add">
       <div class="focus-subs" id="focus-subs"></div>
+      <input type="text" id="focus-sub-text" class="focus-sub-text" maxlength="30" placeholder="Or type a subject (optional)" autocomplete="off">
       <div class="focus-times" id="focus-times"></div>
       <label class="slide" for="focus-custom">Or set the minutes<input type="range" id="focus-custom" min="1" max="120" step="1" value="25"></label>
       <p id="focus-custom-label" aria-live="polite"></p>

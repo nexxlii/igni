@@ -6,6 +6,7 @@ async function openHome() {
   if (!me.username) return go('/', true);
   username = me.username;
   nameSpot.textContent = me.nickname || username;
+  if (me.admin) $('admin-btn').hidden = false; // only the admin account sees this
   if (!me.nickname) openNick(''); // just signed up, or never picked one
   await loadProfile();
 }
@@ -231,6 +232,9 @@ $('c-nick').addEventListener('click', async () => { await shut($('customize')); 
 
 async function openSheet(id) {
   if (id === 'focus') { setupFocus(); slideOpen($('focus')); loadFocusSubs().then(() => { if ($('focus').open && !focus.running()) setupFocus(); }); return; }
+  if (id === 'board') { boardRows = null; $('board-note').textContent = ''; loadBoard(); return slideOpen($('board')); }
+  if (id === 'friends') { $('friend-note').textContent = ''; loadFriends(); return slideOpen($('friends')); }
+  if (id === 'admin') { adminUsers = null; $('admin-search').value = ''; loadAdmin(); return slideOpen($('admin')); }
   try { await loadProfile(); if (id === 'grades') await loadGrades(); } catch (err) { return toast(errorText(err), () => openSheet(id)); }
   if (id === 'customize') customize();
   slideOpen($(id));
@@ -282,9 +286,10 @@ function setupFocus() {
   $('focus-start').textContent = 'Start focusing';
   drawPlan();
   $('focus-subs').replaceChildren(
-    ...(focusSubs || []).map((s) => { const b = el('button', same(s, focusSub) ? 'on' : '', s); b.addEventListener('click', () => { focusSub = same(s, focusSub) ? null : s; setupFocus(); }); return b; }),
+    ...(focusSubs || []).map((s) => { const b = el('button', focusSub && same(s, focusSub) ? 'on' : '', s); b.addEventListener('click', () => { focusSub = focusSub && same(s, focusSub) ? null : s; setupFocus(); }); return b; }),
   );
-  if (!focusSubs || !focusSubs.length) $('focus-subs').append(el('p', 'hint', 'Add classes to your timetable and they show up here to pick from.'));
+  if (!focusSubs || !focusSubs.length) $('focus-subs').append(el('p', 'hint', 'Pick a class from your timetable, or just type a subject below.'));
+  if (document.activeElement !== $('focus-sub-text')) $('focus-sub-text').value = focusSub || '';
   $('focus-times').replaceChildren(...FOCUS_PRESETS.map((m) => {
     const b = el('button', m === focusPick ? 'on' : '', `${m} min`);
     b.addEventListener('click', () => { focusPick = m; $('focus-custom').value = Math.min(m, 120); label(); setupFocus(); });
@@ -305,6 +310,7 @@ function drawPlan() {
 }
 const label = () => { $('focus-custom-label').textContent = `${$('focus-custom').value} min`; };
 $('focus-custom').addEventListener('input', () => { focusPick = Number($('focus-custom').value); label(); $('focus-times').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.textContent === `${focusPick} min`)); });
+$('focus-sub-text').addEventListener('input', (e) => { focusSub = e.target.value.trim() || null; $('focus-subs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', focusSub && same(b.textContent, focusSub))); });
 $('focus-plus').addEventListener('click', () => { focusPlan.push({ subject: focusSub, minutes: focusPick }); setupFocus(); });
 $('focus-start').addEventListener('click', async () => {
   if (!focus.running()) {
@@ -314,6 +320,102 @@ $('focus-start').addEventListener('click', async () => {
   }
   await shut($('focus'));
 });
+
+// ---- Leaderboard ----
+const BOARD_TABS = [
+  { key: 'embers', label: 'Most embers', show: (r) => `${r.embers.toLocaleString('en-GB')} embers` },
+  { key: 'mins', label: 'Time studied', show: (r) => studied(r.mins) },
+  { key: 'level', label: 'Level', show: (r) => `Level ${r.level}` },
+];
+let boardTab = 'embers', boardRows = null, boardDemo = false;
+const studied = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m || 0}m`);
+async function loadBoard() {
+  $('board-tabs').replaceChildren(...BOARD_TABS.map((t) => {
+    const b = el('button', '', t.label);
+    b.setAttribute('aria-pressed', t.key === boardTab);
+    b.addEventListener('click', () => { boardTab = t.key; loadBoard(); });
+    return b;
+  }));
+  if (!boardRows) {
+    $('board-list').replaceChildren(el('li', 'board-load', 'Loading…'));
+    try { const res = await ask('/api/leaderboard'); boardRows = res.rows || []; boardDemo = res.demo; }
+    catch { boardRows = null; $('board-list').replaceChildren(); $('board-note').textContent = 'Leaderboards show once this is online. In the try-out version it’s just you.'; return; }
+  }
+  drawBoard();
+}
+function drawBoard() {
+  const tab = BOARD_TABS.find((t) => t.key === boardTab);
+  const rows = [...boardRows].sort((a, b) => (b[boardTab] || 0) - (a[boardTab] || 0)).slice(0, 50);
+  $('board-list').replaceChildren(...rows.map((r, i) => {
+    const li = el('li', `board-row${r.you ? ' you' : ''}`);
+    const rank = el('span', 'board-rank', i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}`);
+    li.append(rank, el('span', 'board-name', r.name + (r.you ? ' (you)' : '')), el('span', 'board-val', tab.show(r)));
+    return li;
+  }));
+  if (!rows.length) $('board-list').replaceChildren(el('li', 'board-load', 'No one on the board yet.'));
+  $('board-note').textContent = boardDemo
+    ? 'This is the try-out version, so you only see accounts made in this browser. Once Igni is online, everyone shows up here.'
+    : (rows.length ? 'Everyone who studies here, ranked. Earn embers and study time to climb.' : '');
+}
+
+// ---- Friends ----
+async function loadFriends() {
+  $('friends-list').replaceChildren(el('li', 'board-load', 'Loading…'));
+  let friends, demo;
+  try { const res = await ask('/api/friends'); friends = res.friends || []; demo = res.demo; }
+  catch { $('friends-list').replaceChildren(el('li', 'board-load', 'Friends show once this is online.')); return; }
+  $('friend-note').textContent = demo && !$('friend-note').textContent ? 'Try-out version: you can only add accounts made in this browser. Online, you can add anyone.' : $('friend-note').textContent;
+  if (!friends.length) return $('friends-list').replaceChildren(el('li', 'board-load', 'No friends yet. Add someone by their username above.'));
+  $('friends-list').replaceChildren(...friends.map((fr) => {
+    const li = el('li', 'friend-row'), main = el('div', 'friend-main');
+    main.append(el('b', '', fr.name), el('span', 'friend-stats', `${fr.embers.toLocaleString('en-GB')} embers · ${studied(fr.mins)} · Level ${fr.level}`));
+    const x = el('button', 'mini'); x.textContent = '✕'; x.title = `Remove ${fr.name}`; x.setAttribute('aria-label', `Remove ${fr.name}`);
+    x.addEventListener('click', async () => { try { await ask('/api/friends/remove', { username: fr.username }); } catch (err) { return toast(errorText(err), async () => {}); } loadFriends(); });
+    li.append(main, x);
+    return li;
+  }));
+}
+$('friend-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('friend-name').value.trim();
+  if (!name) return;
+  $('friend-note').textContent = '';
+  try { const r = await ask('/api/friends/add', { username: name }); $('friend-name').value = ''; $('friend-note').textContent = `Added ${r.name || name}.`; readySound(); diDing(); loadFriends(); }
+  catch (err) { $('friend-note').textContent = errorText(err); }
+});
+
+// ---- Admin ----
+let adminUsers = null;
+async function loadAdmin() {
+  $('admin-list').replaceChildren(el('li', 'board-load', 'Loading…'));
+  try { adminUsers = (await ask('/api/admin/users')).users || []; }
+  catch { $('admin-list').replaceChildren(el('li', 'board-load', 'Couldn’t load the user list.')); return; }
+  drawAdmin();
+}
+function drawAdmin() {
+  const q = $('admin-search').value.trim().toLowerCase();
+  const list = adminUsers.filter((u) => !q || u.username.toLowerCase().includes(q) || (u.nickname || '').toLowerCase().includes(q));
+  if (!list.length) return $('admin-list').replaceChildren(el('li', 'board-load', adminUsers.length ? 'No one matches that.' : 'No users yet.'));
+  $('admin-list').replaceChildren(...list.map((u) => {
+    const li = el('li', `admin-row${u.banned ? ' banned' : ''}`), main = el('div', 'friend-main');
+    main.append(el('b', '', (u.nickname || u.username) + (u.admin ? ' · admin' : u.banned ? ' · banned' : '')), el('span', 'friend-stats', `@${u.username} · ${u.embers.toLocaleString('en-GB')} embers · ${studied(u.mins)} · Level ${u.level}`));
+    li.append(main);
+    if (!u.admin) {
+      const ban = el('button', 'mini wide', u.banned ? 'Unban' : 'Ban');
+      ban.addEventListener('click', async () => { try { await ask('/api/admin/ban', { username: u.username, banned: !u.banned }); u.banned = !u.banned; drawAdmin(); } catch (err) { toast(errorText(err), async () => {}); } });
+      const del = el('button', 'mini wide danger', 'Remove');
+      let armed = null;
+      del.addEventListener('click', async () => {
+        if (!armed) { del.textContent = 'Tap again'; del.classList.add('armed'); armed = setTimeout(() => { armed = null; del.textContent = 'Remove'; del.classList.remove('armed'); }, 3000); return; }
+        clearTimeout(armed); armed = null;
+        try { await ask('/api/admin/delete', { username: u.username }); adminUsers = adminUsers.filter((x) => x !== u); drawAdmin(); } catch (err) { toast(errorText(err), async () => {}); }
+      });
+      const acts = el('div', 'admin-acts'); acts.append(ban, del); li.append(acts);
+    }
+    return li;
+  }));
+}
+$('admin-search').addEventListener('input', () => { if (adminUsers) drawAdmin(); });
 
 // ---- "What should I study?" ----
 let advice = null;

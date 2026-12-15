@@ -4,6 +4,14 @@ const CALENDAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v1
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
 const COLORS = { Homework: 'c0', Test: 'test', Event: 'c7', Reminder: 'c3' };
 const FROM_TIMETABLE = { 'Homework due': 'Homework', Test: 'Test', Quiz: 'Test', Presentation: 'Test' };
+const KIND_ICON = { Homework: '📒', Test: '📝', Event: '📅', Reminder: '🔔' };
+// A subject keeps one colour: its timetable colour if it's a class, otherwise a steady colour from its name.
+function subjColor(s) {
+  const k = lessons.find((i) => i.type === 'class' && same(i.subject, s));
+  if (k) return `c${k.color}`;
+  let h = 0; for (const ch of s.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) % 8;
+  return `c${h}`;
+}
 
 // Your own things, plus tests and trips from the timetable
 function everything() {
@@ -37,9 +45,13 @@ function row(t, withDate) {
     li.append(label);
   }
   const b = el('button');
-  b.append(el('b', '', t.title));
-  const info = [withDate && nice(t.date), t.time && pretty(t.time), t.subject, t.timetable ? 'from your timetable' : t.kind].filter(Boolean).join(', ');
-  b.append(el('span', '', info));
+  const top = el('div', 'pl-item-top');
+  if (t.subject) top.append(el('span', `pl-tag ${subjColor(t.subject)}`, t.subject));
+  top.append(el('b', '', t.title));
+  b.append(top);
+  const kind = t.timetable ? 'from your timetable' : `${KIND_ICON[t.kind] || ''} ${t.kind}`.trim();
+  const info = [withDate && nice(t.date), t.time && pretty(t.time), kind].filter(Boolean).join(' · ');
+  b.append(el('span', 'pl-meta', info));
   if (t.note && !withDate) b.append(el('span', 'pl-note', t.note));
   b.addEventListener('click', () => (t.timetable ? go('/timetable') : openForm(t)));
   li.append(b);

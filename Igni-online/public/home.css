@@ -146,5 +146,40 @@ html:has(> .home) { overflow: hidden; }
 .focus-subs { display: flex; flex-wrap: wrap; gap: .5rem; }
 .focus-subs button { padding: .5rem .9rem; border-radius: 99px; background: var(--field); font-weight: 600; }
 .focus-subs button.on { background: var(--go); color: var(--on-go); }
+.focus-sub-text { width: 100%; margin-top: .6rem; padding: .7rem .9rem; border-radius: 12px; background: var(--field); border: 0; font: inherit; color: inherit; }
+.focus-sub-text::placeholder { color: var(--soft); }
 #focus-plus { width: 100%; }
+/* leaderboard */
+.board { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .45rem; counter-reset: rank; }
+.board-row { display: flex; align-items: center; gap: .85rem; padding: .7rem .9rem; border-radius: 14px; background: var(--field); }
+.board-row.you { outline: 2px solid var(--go); outline-offset: -2px; }
+.board-rank { min-width: 1.8rem; font-size: 1.15rem; font-weight: 800; text-align: center; color: var(--soft); }
+.board-row:nth-child(-n+3) .board-rank { font-size: 1.35rem; }
+.board-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-val { font-variant-numeric: tabular-nums; color: var(--soft); font-weight: 600; }
+.board-row.you .board-val { color: var(--go); }
+.board-load { padding: 1rem; text-align: center; color: var(--soft); list-style: none; }
+/* friends */
+.friend-add { display: flex; gap: .5rem; }
+.friend-add input { flex: 1; padding: .7rem .9rem; border-radius: 12px; background: var(--field); border: 0; font: inherit; color: inherit; }
+.friend-add .go { flex: none; width: auto; padding: 0 1.2rem; }
+#friend-note { margin: .5rem 0 0; color: var(--soft); min-height: 1.2em; }
+.friends { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.friend-row { display: flex; align-items: center; gap: .75rem; padding: .7rem .9rem; border-radius: 14px; background: var(--field); }
+.friend-main { flex: 1; min-width: 0; }
+.friend-main b { display: block; font-weight: 700; }
+.friend-stats { display: block; font-size: .9rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.friends .mini { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 9px; color: var(--soft); background: rgb(0 0 0 / .06); }
+.friends .mini:hover { background: rgb(0 0 0 / .12); }
+/* admin */
+#admin-search { margin: .3rem 0 .8rem; }
+.admin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.admin-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .7rem .9rem; border-radius: 14px; background: var(--field); }
+.admin-row.banned { opacity: .6; }
+.admin-row .friend-main { flex: 1 1 60%; }
+.admin-acts { display: flex; gap: .4rem; margin-left: auto; }
+.mini.wide { width: auto; padding: 0 .9rem; height: 2.2rem; border-radius: 10px; font-weight: 700; font-size: .9rem; background: rgb(0 0 0 / .06); }
+.mini.wide:hover { background: rgb(0 0 0 / .12); }
+.mini.danger { color: var(--bad); }
+.mini.armed { background: var(--bad); color: #2b1811; }
 .busy .focus-plan .x { display: none; }

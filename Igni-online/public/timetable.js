@@ -1,7 +1,20 @@
 const dialog = $('tt-dialog'), form = dialog.querySelector('form'), f = form.elements;
 const phone = matchMedia('(max-width: 760px)');
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-let items = [], monday, dayShown = 1, editing = null, at = null, picking = false, timesTouched = false, repeatTouched = false, opener = null;
+let items = [], monday, dayShown = 1, editing = null, at = null, picking = false, timesTouched = false, repeatTouched = false, opener = null, chosenColor = 0;
+const COLOR_NAMES = ['Amber', 'Coral', 'Sand', 'Mint', 'Rose', 'Lime', 'Lilac', 'Sky'];
+function drawColors() {
+  $('tt-colors').replaceChildren(...COLOR_NAMES.map((name, i) => {
+    const b = el('button', `tt-swatch c${i}${i === chosenColor ? ' on' : ''}`);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', i === chosenColor);
+    b.setAttribute('aria-label', name);
+    b.title = name;
+    b.addEventListener('click', () => { chosenColor = i; drawColors(); });
+    return b;
+  }));
+}
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const clock = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const kindOf = (i) => i.kind || 'Class';
@@ -181,6 +194,8 @@ function openForm(values, button) {
   f.start.value = values.start || '09:00';
   f.end.value = values.end || '10:00';
   f.detail.value = values.detail || '';
+  chosenColor = editing ? (editing.color ?? 0) : pickColor(values.subject || '');
+  drawColors();
   setRepeat(values.type !== 'once');
   timesTouched = repeatTouched = !!editing;
   say(dialog, editing && values.type === 'class' ? 'This changes it in every week.' : '');
@@ -203,7 +218,7 @@ function fillTimes() {
   f.end.value = c.end;
   say(dialog, `Times filled in from your ${c.subject} class.`);
 }
-f.subject.addEventListener('change', () => { say(dialog); fillTimes(); });
+f.subject.addEventListener('change', () => { say(dialog); fillTimes(); const k = items.find((i) => i.id !== editing?.id && same(i.subject, f.subject.value.trim())); if (k) { chosenColor = k.color; drawColors(); } });
 for (const n of ['start', 'end']) f[n].addEventListener('input', () => { timesTouched = true; say(dialog); });
 
 function pickColor(subject) {
@@ -222,12 +237,17 @@ form.addEventListener('submit', async (e) => {
   const subject = items.find((i) => i.id !== editing?.id && same(i.subject, typed))?.subject || typed;
   const item = { id: editing?.id, type: f.repeat.checked ? 'class' : 'once', kind: f.kind.value, subject,
     day: Number(f.day.value), date: f.date.value, start: f.start.value.slice(0, 5), end: f.end.value.slice(0, 5), detail: f.detail.value,
-    color: editing && same(editing.subject, subject) ? editing.color : pickColor(subject) };
+    color: chosenColor };
   const buttons = form.querySelectorAll('.go, .more');
   buttons.forEach((b) => { b.disabled = true; });
   try {
     const { item: saved } = await ask('/api/timetable', { item });
     items = [...items.filter((i) => i.id !== saved.id), saved];
+    // Keep a subject one colour: recolour its other entries to match.
+    const siblings = items.filter((i) => i.id !== saved.id && same(i.subject, subject) && i.color !== chosenColor);
+    for (const sib of siblings) {
+      try { const { item: up } = await ask('/api/timetable', { item: { ...sib, color: chosenColor } }); items = [...items.filter((i) => i.id !== up.id), up]; } catch { /* leave it as it was */ }
+    }
     if (!editing) track({ class: 1, testplan: ['Test', 'Quiz'].includes(saved.kind) ? 1 : 0 });
     if (again) {
       show(saved);
