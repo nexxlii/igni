@@ -8,6 +8,7 @@ async function openHome() {
   nameSpot.textContent = me.nickname || username;
   if (me.admin) $('admin-btn').hidden = false; // only the admin account sees this
   if (!me.nickname) openNick(''); // just signed up, or never picked one
+  else if (!tour.done()) setTimeout(() => tour.start(), 500); // returning player who hasn't seen the tour
   await loadProfile();
 }
 
@@ -35,6 +36,8 @@ async function saveNickname(nickname) {
     nameSpot.textContent = data.nickname;
     tween(nameSpot.parentElement, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], 450, 'ease-out');
     wave();
+    if (!tour.done()) setTimeout(() => tour.start(), 650); // first time here — show the tour
+
   } catch { nickNote('Can’t reach the site. Check your connection and try again.'); }
 }
 nickInput.addEventListener('input', () => nickNote(''));

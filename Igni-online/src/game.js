@@ -110,6 +110,16 @@ function track(p, counts, day, ai, quiz) {
 }
 // Level 2 takes 25 embers, and every next level takes a bit more
 const levelAt = (embers) => Math.floor((1 + Math.sqrt(1 + (4 * embers) / 12.5)) / 2);
+// Give one account the lot: enough embers for every cosmetic, and every achievement marked earned. Used for the admin account.
+const grantAll = (p) => {
+  p.embers = Math.max(p.embers || 0, 15000); // past the priciest cosmetic and the biggest ember goal
+  p.got = p.got || {};
+  for (const a of ACHIEVEMENTS) { p.got[a.id] = true; if (a.event) p.stats[a.event] = Math.max(p.stats[a.event] || 0, a.goal); }
+  p.stats.embers = p.embers;
+  p.stats.owned = Object.values(ITEMS).flat().filter((i) => i.need > 0 && i.need <= p.embers).length;
+  p.stats.got = Object.keys(p.got).length;
+  return p;
+};
 const embersFor = (level) => 12.5 * level * (level - 1);
 const view = (p, day, ai) => {
   const t = p.today?.day === day ? p.today : { counts: {}, done: [] };
@@ -141,4 +151,4 @@ function cleanProfile(p) {
 }
 // The visitor's own date, as long as it's a date that exists somewhere on Earth right now
 const goodDay = (day) => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && Math.abs(Date.parse(`${day}T12:00:00Z`) - Date.now()) < 40 * 3600 * 1000;
-export { ITEMS, newProfile, track, view, checkStyle, cleanProfile, goodDay, isHex };
+export { ITEMS, newProfile, track, view, checkStyle, cleanProfile, goodDay, isHex, grantAll };

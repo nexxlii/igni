@@ -7,7 +7,7 @@ import * as game from './game.js';
 const { usernameProblem, nicknameProblem, cleanNickname } = names;
 const { checkItem, checkTask, checkNotebook, checkPage, checkGrade, notesText, enoughNotes, quizPrompt, readQuiz, checkAnswer, gradePrompt, readGrade } = checks;
 const { aiTask, gradesFor } = tasks;
-const { newProfile, track, view, checkStyle, cleanProfile, goodDay } = game;
+const { newProfile, track, view, checkStyle, cleanProfile, goodDay, grantAll } = game;
 // The one account that can see every user and ban/remove people. Change this to make a different username the admin.
 const ADMIN = 'test5';
 const isAdmin = (u) => !!u && u.username.toLowerCase() === ADMIN;
@@ -193,7 +193,11 @@ const api = {
     return ok({}, v.cookie('', 0));
   },
 
-  'GET /api/profile': async (v) => { const u = await v.mustBeIn(); return ok(view((await v.profile(u)).p, dayOf(v.url.searchParams.get('day')), true)); },
+  'GET /api/profile': async (v) => {
+    const u = await v.mustBeIn();
+    if (isAdmin(u)) { const { p } = await v.profile(u); if (!p.maxed) await v.changeProfile(u, (pp) => { grantAll(pp); pp.maxed = true; }); } // admin starts with everything
+    return ok(view((await v.profile(u)).p, dayOf(v.url.searchParams.get('day')), true));
+  },
   'GET /api/leaderboard': async (v) => {
     const u = await v.who();
     const day = dayOf(null);

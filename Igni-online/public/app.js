@@ -293,3 +293,81 @@ const focus = (() => {
     clock,
   };
 })();
+
+// ---- First-run guided tour: spotlight each part of the home menu, with a skip ----
+const TOUR_KEY = 'igni-tour-done';
+const TOUR = [
+  { title: 'Welcome to Igni 🔥', text: "Give me 30 seconds and I'll show you around. You can skip any time." },
+  { sel: '.dock-list [data-open="/timetable"]', title: 'Your timetable', text: 'Tap here to add your classes and tests, so your whole week lives in one place.' },
+  { sel: '.dock-list [data-open="/notebooks"]', title: 'Notebooks', text: 'Write your notes here, then hit the AI button and it turns them into practice quizzes.' },
+  { sel: '.dock-list [data-open="/planner"]', title: 'Planner', text: 'Keep homework and tests with their due dates, so nothing sneaks up on you.' },
+  { sel: '.dock-list [data-sheet="focus"]', title: 'Focus timer', text: 'Line up study blocks — like 5 min biology, then 5 min physics. Finish them to earn achievements.' },
+  { sel: '#streak-btn', title: 'Streak & embers', text: 'Studying, passing quizzes and keeping your daily streak earn you embers — and embers raise your level.' },
+  { sel: '.dock-list [data-sheet="missions"]', title: 'Missions', text: 'Small daily goals. Tick them off for bonus embers.' },
+  { sel: '.dock-list [data-sheet="customize"]', title: 'Customize', text: 'Spend your embers here to unlock cosmetics for your campfire camp.' },
+  { sel: '.dock-list [data-sheet="board"]', title: 'Leaderboard', text: 'See who has the most embers and the most study time.' },
+  { sel: '.dock-list [data-sheet="friends"]', title: 'Friends', text: 'Add classmates by username and compare your progress.' },
+  { title: "You're all set! 🔥", text: 'Open this menu any time from the campfire. Now go earn your first embers.' },
+];
+const tour = (() => {
+  let i = 0, els = null;
+  function build() {
+    if (els) return els;
+    const back = el('div', 'coach-back'), hole = el('div', 'coach-hole'), bubble = el('div', 'coach-bubble');
+    bubble.innerHTML = '<p class="coach-step"></p><h3></h3><p class="coach-text"></p><div class="coach-row"><button type="button" class="coach-skip">Skip tour</button><span class="coach-sp"></span><button type="button" class="coach-prev">Back</button><button type="button" class="coach-next go"></button></div>';
+    document.body.append(back, hole, bubble);
+    back.addEventListener('click', (e) => e.stopPropagation());
+    bubble.querySelector('.coach-skip').addEventListener('click', finish);
+    bubble.querySelector(".coach-prev").addEventListener('click', () => show(i - 1));
+    bubble.querySelector('.coach-next').addEventListener('click', () => (i >= TOUR.length - 1 ? finish() : show(i + 1)));
+    addEventListener('resize', () => { if (els && els.back.style.display !== 'none') place(); });
+    els = { back, hole, bubble };
+    return els;
+  }
+  function place() {
+    const { back, hole, bubble } = els, step = TOUR[i];
+    const t = step.sel && document.querySelector(step.sel);
+    if (t && t.offsetParent !== null) {
+      t.scrollIntoView({ block: 'nearest', inline: 'center' });
+      const r = t.getBoundingClientRect(), pad = 8;
+      back.classList.remove('dim');
+      hole.style.cssText = `display:block;top:${r.top - pad}px;left:${r.left - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
+      const bw = Math.min(330, innerWidth - 24);
+      bubble.style.maxWidth = bw + 'px';
+      const bh = bubble.offsetHeight;
+      let top = r.bottom + 14; if (top + bh > innerHeight - 12) top = Math.max(12, r.top - bh - 14);
+      let left = r.left + r.width / 2 - bw / 2; left = Math.max(12, Math.min(left, innerWidth - bw - 12));
+      bubble.style.top = `${top}px`; bubble.style.left = `${left}px`; bubble.style.transform = 'none';
+      bubble.classList.remove('centered');
+    } else { // welcome / finish, or a hidden target: center it
+      hole.style.display = 'none';
+      back.classList.add('dim');
+      bubble.classList.add('centered');
+      bubble.style.top = ''; bubble.style.left = ''; bubble.style.maxWidth = ''; bubble.style.transform = '';
+    }
+  }
+  function show(n) {
+    i = Math.max(0, Math.min(n, TOUR.length - 1));
+    const { back, bubble } = build(), step = TOUR[i];
+    back.style.display = 'block';
+    bubble.style.display = 'block';
+    bubble.querySelector('.coach-step').textContent = `${i + 1} / ${TOUR.length}`;
+    bubble.querySelector('h3').textContent = step.title;
+    bubble.querySelector('.coach-text').textContent = step.text;
+    bubble.querySelector(".coach-prev").style.visibility = i === 0 ? 'hidden' : 'visible';
+    bubble.querySelector('.coach-next').textContent = i === 0 ? "Show me" : i === TOUR.length - 1 ? 'Finish' : 'Next';
+    requestAnimationFrame(place);
+  }
+  function finish() { if (!els) return; els.back.style.display = 'none'; els.hole.style.display = 'none'; els.bubble.style.display = 'none'; try { localStorage.setItem(TOUR_KEY, '1'); } catch { /* storage off */ } }
+  return {
+    done() { try { return !!localStorage.getItem(TOUR_KEY); } catch { return true; } },
+    start() {
+      const onHome = document.body.classList.contains('home') || !!document.querySelector('.home[data-view="/home"]:not([hidden])');
+      if (!onHome) return;
+      const d = document.getElementById('dock'); if (d) d.classList.remove('shut'); // make sure the menu is open
+      const dl = document.getElementById('dock-list'); if (dl) dl.inert = false;
+      show(0);
+    },
+    replay() { try { localStorage.removeItem(TOUR_KEY); } catch { /* storage off */ } this.start(); },
+  };
+})();
