@@ -1,0 +1,305 @@
+// Igni on Cloudflare: accounts and everything students save live in a D1 database, the AI is Workers AI.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import * as names from './names.js';
+import * as checks from './checks.js';
+import * as tasks from './ai-tasks.js';
+import * as game from './game.js';
+const { usernameProblem, nicknameProblem, cleanNickname } = names;
+const { checkItem, checkTask, checkNotebook, checkPage, checkGrade, notesText, enoughNotes, quizPrompt, readQuiz, checkAnswer, gradePrompt, readGrade } = checks;
+const { aiTask, gradesFor } = tasks;
+const { newProfile, track, view, checkStyle, cleanProfile, goodDay } = game;
+
+const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000;
+const LISTS = {
+  timetable: { check: checkItem, max: 500, full: 'Your timetable is full. Delete something first.' },
+  planner: { check: checkTask, max: 3000, full: 'Your planner is full. Delete something first.' },
+  notebooks: { check: checkNotebook, max: 100, full: 'You have 100 notebooks. Delete one first.' },
+  grades: { check: checkGrade, max: 1000, full: 'You have 1000 grades. Delete one first.' },
+  pages: { check: checkPage, max: 1000, full: 'You have 1000 pages. Delete one first.' },
+};
+
+// ---------- Database: made the first time someone opens the site ----------
+let ready;
+const setUp = (db) => (ready ||= db.batch([
+  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, nickname TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 1)`,
+  `CREATE TABLE IF NOT EXISTS hits (key TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
+  ...Object.keys(LISTS).flatMap((name) => [
+    `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
+].map((s) => db.prepare(s))).catch((e) => { ready = undefined; throw e; }));
+
+class Problem extends Error {
+  constructor(status, message, field) { super(message); this.status = status; this.field = field; }
+}
+const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
+const ok = (body, headers) => json(200, body, headers);
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+const unpack = (r) => ({ ...JSON.parse(r.item), id: r.id });
+const dayOf = (day) => (goodDay(day) ? day : new Date().toISOString().slice(0, 10));
+
+async function readJson(req, max = 10_000) {
+  if (!/^application\/json\b/.test(req.headers.get('content-type') || '')) throw new Problem(415, 'Send JSON.');
+  if (Number(req.headers.get('content-length')) > max) throw new Problem(413, 'That is too much text.');
+  const text = await req.text();
+  if (text.length > max) throw new Problem(413, 'That is too much text.');
+  let body;
+  try { body = JSON.parse(text); } catch { /* handled below */ }
+  if (!body || typeof body !== 'object') throw new Problem(400, 'Send JSON.');
+  return body;
+}
+
+// ---------- Passwords ----------
+// The browser stretches the password first (see cloud.js: 600,000 rounds), so the password itself never
+// reaches this server. What arrives is salted and hashed once more before it's stored.
+const isKey = (k) => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k);
+const seal = (key, salt = randomBytes(16).toString('hex')) => `${salt}:${sha(`${salt}:${key}`)}`;
+const matches = (key, stored) => timingSafeEqual(Buffer.from(seal(key, stored.split(':')[0])), Buffer.from(stored));
+const NOBODY = seal('nobody', '0'.repeat(32));
+
+// ---------- One request ----------
+class Visit {
+  constructor(req, env, url) { this.req = req; this.env = env; this.db = env.DB; this.url = url; this.ip = req.headers.get('cf-connecting-ip') || 'local'; }
+  one(sql, ...args) { return this.db.prepare(sql).bind(...args).first(); }
+  async all(sql, ...args) { return (await this.db.prepare(sql).bind(...args).all()).results; }
+  run(sql, ...args) { return this.db.prepare(sql).bind(...args).run(); }
+
+  token() { return /(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/.exec(this.req.headers.get('cookie') || '')?.[1]; }
+  async who() {
+    const t = this.token();
+    return t ? this.one('SELECT u.id, u.username, u.nickname FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
+  }
+  async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
+  cookie(value, age) { return { 'Set-Cookie': `session=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${this.url.protocol === 'https:' ? '; Secure' : ''}` }; }
+  async startSession(id) {
+    const t = randomBytes(32).toString('hex'), now = Date.now();
+    await this.db.batch([this.db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(sha(t), id, now + SESSION), this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now), this.db.prepare('DELETE FROM hits WHERE until <= ?').bind(now)]);
+    return this.cookie(t, SESSION / 1000);
+  }
+  async limit(key, max, time, message) {
+    const now = Date.now();
+    const r = await this.one(`INSERT INTO hits VALUES (?1, 1, ?2) ON CONFLICT(key) DO UPDATE SET n = CASE WHEN until <= ?3 THEN 1 ELSE n + 1 END, until = CASE WHEN until <= ?3 THEN ?2 ELSE until END RETURNING n`, key, now + time, now);
+    if (r.n > max) throw new Problem(429, message);
+  }
+  async list(u, name) { return (await this.all(`SELECT id, item FROM ${name} WHERE user_id = ? ORDER BY id`, u.id)).map(unpack); }
+
+  async profile(u) {
+    const row = await this.one('SELECT item, rev FROM profiles WHERE user_id = ?', u.id);
+    if (row) return { p: JSON.parse(row.item), rev: row.rev };
+    const c = await this.one(`SELECT (SELECT count(*) FROM timetable WHERE user_id = ?1) AS class, (SELECT count(*) FROM notebooks WHERE user_id = ?1) AS book,
+      (SELECT count(*) FROM planner WHERE user_id = ?1 AND json_extract(item, '$.done')) AS tick`, u.id);
+    return { p: newProfile({ ...c }), rev: 0 };
+  }
+  // Several things can be counted at the same moment: if someone else was first, look again and redo it
+  async changeProfile(u, change) {
+    for (let i = 0; i < 6; i++) {
+      const { p, rev } = await this.profile(u), result = change(p);
+      const r = rev ? await this.run('UPDATE profiles SET item = ?, rev = rev + 1 WHERE user_id = ? AND rev = ?', JSON.stringify(p), u.id, rev)
+        : await this.run('INSERT INTO profiles (user_id, item) VALUES (?, ?) ON CONFLICT DO NOTHING', u.id, JSON.stringify(p));
+      if (r.meta.changes) return result;
+    }
+    throw new Problem(503, 'Igni is busy. Try again.');
+  }
+
+  // Everything the AI may need, read once, so it can be used like a normal function
+  async lister(u) {
+    const [timetable, planner, notebooks, grades, pages, { p }] = await Promise.all([...['timetable', 'planner', 'notebooks', 'grades', 'pages'].map((n) => this.list(u, n)), this.profile(u)]);
+    const all = { timetable, planner, notebooks, grades, quizzes: p.quizzes || [] };
+    return (name, id) => (name === 'pages' ? pages.filter((x) => x.notebook === id) : all[name]);
+  }
+  async ai(prompt, read, models) {
+    let last;
+    for (const model of models) {
+      try {
+        const r = await this.env.AI.run(model, { messages: [{ role: 'user', content: prompt }], max_tokens: 6000 });
+        const text = replyOf(r), from = text.indexOf('{'), answer = from < 0 ? null : read(JSON.parse(text.slice(from, text.lastIndexOf('}') + 1)));
+        if (answer) return answer;
+        last = new Error('The answer had the wrong shape');
+      } catch (e) {
+        last = e;
+        if (/neuron|daily free|4006|3036/i.test(e.message)) throw new Problem(429, 'The free AI is used up for today, for everyone on Igni. It’s back after midnight (UTC).');
+      }
+      console.error('AI:', model, last.message);
+    }
+    return null;
+  }
+}
+const SMART = ['@cf/openai/gpt-oss-120b', '@cf/openai/gpt-oss-20b'], QUICK = ['@cf/openai/gpt-oss-20b', '@cf/openai/gpt-oss-120b'];
+// Models wrap their answer in different ways
+function replyOf(r) {
+  if (typeof r === 'string') return r;
+  const plain = r?.response ?? r?.output_text ?? r?.choices?.[0]?.message?.content;
+  if (plain) return typeof plain === 'string' ? plain : JSON.stringify(plain);
+  return (r?.output || []).filter((o) => o.type === 'message').flatMap((o) => o.content || []).map((c) => c.text || '').join('');
+}
+
+const api = {
+  'GET /api/me': async (v) => { const u = await v.who(); return ok({ username: u?.username ?? null, nickname: u?.nickname ?? null }); },
+  'GET /api/name': async (v) => {
+    const name = v.url.searchParams.get('username'), problem = usernameProblem(name);
+    return ok({ available: !problem && !await v.one('SELECT 1 AS x FROM users WHERE username = ?', name), problem });
+  },
+  'POST /api/signup': async (v) => {
+    const { username, key } = await readJson(v.req), problem = usernameProblem(username);
+    if (problem) throw new Problem(400, problem, 'username');
+    if (!isKey(key)) throw new Problem(400, 'Use at least 8 characters.', 'password');
+    const taken = () => new Problem(409, 'That name is taken. Try another one.', 'username');
+    if (await v.one('SELECT 1 AS x FROM users WHERE username = ?', username)) throw taken();
+    await v.limit(`signup:${v.ip}`, 40, 4 * MIN15, 'Too many new accounts from here. Try again in an hour.');
+    // Two people picking the same name at the same moment: the database lets only one in
+    const row = await v.one('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now());
+    if (!row) throw taken();
+    return json(201, { username }, await v.startSession(row.id));
+  },
+  'POST /api/login': async (v) => {
+    const { username, key } = await readJson(v.req), no = () => new Problem(401, 'That name and password don’t match.', 'password');
+    if (typeof username !== 'string' || username.length > 20 || !isKey(key)) throw no();
+    const wait = 'Too many tries. Wait 15 minutes, then try again.', mine = `login:${v.ip}:${username.toLowerCase()}`;
+    await v.limit(`login:${v.ip}`, 200, MIN15, wait);
+    await v.limit(mine, 10, MIN15, wait);
+    const user = await v.one('SELECT id, username, password_hash FROM users WHERE username = ?', username);
+    if (!matches(key, user ? user.password_hash : NOBODY) || !user) throw no();
+    await v.run('DELETE FROM hits WHERE key = ?', mine);
+    return ok({ username: user.username }, await v.startSession(user.id));
+  },
+  'POST /api/logout': async (v) => {
+    const t = v.token();
+    if (t) await v.run('DELETE FROM sessions WHERE token_hash = ?', sha(t));
+    return ok({}, v.cookie('', 0));
+  },
+  'POST /api/nickname': async (v) => {
+    const u = await v.mustBeIn(), clean = cleanNickname((await readJson(v.req)).nickname), problem = clean === u.username ? null : nicknameProblem(clean);
+    if (problem) throw new Problem(400, problem, 'nickname');
+    await v.run('UPDATE users SET nickname = ? WHERE id = ?', clean, u.id);
+    return ok({ nickname: clean });
+  },
+  // Deletes the account with everything in it
+  'POST /api/account/delete': async (v) => {
+    const u = await v.mustBeIn(), { key } = await readJson(v.req);
+    await v.limit(`delete:${u.id}`, 10, MIN15, 'Too many tries. Wait 15 minutes, then try again.');
+    const row = await v.one('SELECT password_hash FROM users WHERE id = ?', u.id);
+    if (!isKey(key) || !matches(key, row.password_hash)) throw new Problem(401, 'That password isn’t right.', 'password');
+    await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id)).concat(v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
+    return ok({}, v.cookie('', 0));
+  },
+
+  'GET /api/profile': async (v) => { const u = await v.mustBeIn(); return ok(view((await v.profile(u)).p, dayOf(v.url.searchParams.get('day')), true)); },
+  'POST /api/track': async (v) => {
+    const u = await v.mustBeIn(), { counts, day, quiz } = await readJson(v.req);
+    return ok({ news: await v.changeProfile(u, (p) => track(p, counts, dayOf(day), true, quiz)) });
+  },
+  'POST /api/style': async (v) => {
+    const u = await v.mustBeIn(), { style } = await readJson(v.req);
+    return ok({ style: await v.changeProfile(u, (p) => (p.style = checkStyle(style, p))) });
+  },
+
+  'POST /api/quiz': async (v) => {
+    const u = await v.mustBeIn(), { notebook, level } = await readJson(v.req), get = await v.lister(u);
+    const text = notesText(get('pages', notebook)).slice(0, 30000);
+    if (!enoughNotes(text)) throw new Problem(400, 'There isn’t enough in this notebook yet. Write a few more sentences first.');
+    await v.limit(`quiz:${u.id}`, 10, DAY, 'That was your 10th quiz today. Come back tomorrow.');
+    const questions = await v.ai(quizPrompt(text, level, gradesFor(get('notebooks').find((b) => b.id === notebook)?.name || '', get('grades'))), readQuiz, SMART);
+    if (!questions) throw new Problem(502, 'The quiz didn’t come through. Try again.');
+    return ok({ questions });
+  },
+  'POST /api/grade': async (v) => {
+    const u = await v.mustBeIn(), { item, error } = checkAnswer(await readJson(v.req, 30_000));
+    if (error) throw new Problem(400, error);
+    await v.limit(`grade:${u.id}`, 60, DAY, 'That’s a lot of answers for one day. Come back tomorrow.');
+    const grade = await v.ai(gradePrompt(item), readGrade, SMART);
+    if (!grade) throw new Problem(502, 'Your answer couldn’t be marked. Try again.');
+    return ok(grade);
+  },
+  'POST /api/ai': async (v) => {
+    const u = await v.mustBeIn(), body = await readJson(v.req, 60_000);
+    const { prompt, read, error } = aiTask(body, await v.lister(u), dayOf(body.day), 16000);
+    if (error) throw new Problem(400, error);
+    await v.limit(`ai:${u.id}`, 50, DAY, 'You’ve asked me 50 things today. Come back tomorrow.');
+    const answer = await v.ai(prompt, read, body.task === 'check' ? SMART : QUICK);
+    if (!answer) throw new Problem(502, 'That didn’t come through. Try again.');
+    return ok(answer);
+  },
+
+  // Brings in what someone copied from the try-out version
+  'POST /api/import': async (v) => {
+    const u = await v.mustBeIn(), d = await readJson(v.req, 4_000_000);
+    if (d.drsn !== 1) throw new Problem(400, 'That isn’t an Igni copy. Copy it again from the try-out version.');
+    await v.limit(`import:${u.id}`, 5, DAY, 'You already did this 5 times today.');
+    const now = Object.fromEntries(await Promise.all(Object.keys(LISTS).map(async (n) => [n, (await v.one(`SELECT count(*) AS n FROM ${n} WHERE user_id = ?`, u.id)).n])));
+    const tidy = (name, list) => (Array.isArray(list) ? list : []).map((x) => ({ old: x?.id, item: LISTS[name].check(x).item })).filter((x) => x.item).slice(0, LISTS[name].max - now[name]);
+    const put = async (name, items) => { // in pieces, as the database takes at most 2 MB at once
+      for (let i = 0; i < items.length;) {
+        const part = [];
+        for (let size = 0; i < items.length && (size < 500_000 || !part.length); i++) { size += JSON.stringify(items[i]).length; part.push(items[i]); }
+        await v.run(`INSERT INTO ${name} (user_id, item) SELECT ?, value FROM json_each(?)`, u.id, JSON.stringify(part));
+      }
+    };
+    for (const name of ['timetable', 'planner', 'grades']) await put(name, tidy(name, d[name]).map((x) => x.item));
+    const books = tidy('notebooks', d.notebooks), mark = randomBytes(8).toString('hex');
+    await put('notebooks', books.map((b, i) => ({ ...b.item, from: `${mark}:${i}` })));
+    const ids = new Map((await v.all(`SELECT id, json_extract(item, '$.from') AS f FROM notebooks WHERE user_id = ? AND json_extract(item, '$.from') LIKE ?`, u.id, `${mark}:%`)).map((r) => [books[Number(r.f.split(':')[1])].old, r.id]));
+    const pages = tidy('pages', d.pages).filter((x) => ids.has(x.item.notebook)).map((x) => ({ ...x.item, notebook: ids.get(x.item.notebook) }));
+    await put('pages', pages);
+    const old = cleanProfile(d.profile);
+    if (old) await v.changeProfile(u, (p) => { if (old.embers > p.embers) Object.assign(p, old); });
+    return ok({ notebooks: ids.size, pages: pages.length });
+  },
+};
+
+// Read, save and delete. Every query also matches the owner, so nobody can see or change someone else's things.
+for (const [name, { check, max, full }] of Object.entries(LISTS)) {
+  api[`GET /api/${name}`] = async (v) => {
+    const u = await v.mustBeIn();
+    if (name === 'pages') return ok({ items: (await v.all(`SELECT id, item FROM pages WHERE user_id = ? AND json_extract(item, '$.notebook') = ? ORDER BY id`, u.id, Number(v.url.searchParams.get('notebook')) || 0)).map(unpack) });
+    const items = await v.list(u, name);
+    if (name === 'notebooks') {
+      const n = new Map((await v.all(`SELECT json_extract(item, '$.notebook') AS b, count(*) AS n FROM pages WHERE user_id = ? GROUP BY 1`, u.id)).map((r) => [r.b, r.n]));
+      for (const b of items) b.pages = n.get(b.id) || 0;
+    }
+    return ok({ items });
+  };
+  api[`POST /api/${name}`] = async (v) => {
+    const u = await v.mustBeIn(), body = (await readJson(v.req, 300_000)).item, { item, error, field } = check(body);
+    if (error) throw new Problem(400, error, field);
+    let { id } = body;
+    if (id === undefined || id === null) {
+      const row = await v.one(`INSERT INTO ${name} (user_id, item) SELECT ?1, ?2 WHERE (SELECT count(*) FROM ${name} WHERE user_id = ?1) < ?3 RETURNING id`, u.id, JSON.stringify(item), max);
+      if (!row) throw new Problem(400, full);
+      id = row.id;
+    } else if (!Number.isInteger(id) || !(await v.run(`UPDATE ${name} SET item = ? WHERE id = ? AND user_id = ?`, JSON.stringify(item), id, u.id)).meta.changes) throw new Problem(404, 'This was already deleted.');
+    return ok({ item: { ...item, id } });
+  };
+  api[`POST /api/${name}/delete`] = async (v) => {
+    const u = await v.mustBeIn(), { id } = await readJson(v.req);
+    if (Number.isInteger(id)) {
+      await v.run(`DELETE FROM ${name} WHERE id = ? AND user_id = ?`, id, u.id);
+      if (name === 'notebooks') await v.run(`DELETE FROM pages WHERE user_id = ? AND json_extract(item, '$.notebook') = ?`, u.id, id);
+    }
+    return ok({});
+  };
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    try {
+      const route = api[`${req.method} ${url.pathname}`];
+      if (!route) {
+        if (url.pathname.startsWith('/api/')) throw new Problem(404, 'Not found.');
+        if (url.pathname === '/') { // already logged in: straight to the campfire
+          await setUp(env.DB);
+          if (await new Visit(req, env, url).who()) return new Response(null, { status: 302, headers: { Location: '/home', 'Cache-Control': 'no-store' } });
+        }
+        return env.ASSETS.fetch(req);
+      }
+      if (req.method === 'POST' && req.headers.get('sec-fetch-site') === 'cross-site') throw new Problem(403, 'This request came from another site.');
+      await setUp(env.DB);
+      return await route(new Visit(req, env, url));
+    } catch (e) {
+      if (e instanceof Problem) return json(e.status, { error: e.message, field: e.field });
+      console.error(e);
+      return json(500, { error: 'Something broke on our side. Try again.' });
+    }
+  },
+};

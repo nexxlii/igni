@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Igni: log in</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23402a24'/%3E%3Ccircle cx='20' cy='12' r='5' fill='%23ffa04f'/%3E%3Cpath d='M0 24q9-9 18-3t14-2v5a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z' fill='%238f4a27'/%3E%3C/svg%3E">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#3d2a26">
+<link rel="stylesheet" href="/style.css">
+<script src="/sky.js"></script>
+<script src="/motion.js" defer></script>
+<script src="/app.js" defer></script>
+<script src="/cloud.js" defer></script>
+<script src="/auth.js" defer></script>
+</head>
+<body class="auth">
+<p class="brand">Igni</p>
+<main class="panel">
+  <section id="login" aria-labelledby="login-title">
+    <h1 id="login-title">Welcome back</h1>
+    <form data-action="login" novalidate>
+      <label for="login-name">Username</label>
+      <div class="field">
+        <input id="login-name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
+        <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <p class="note" data-for="username" aria-live="polite"></p>
+      <label for="login-pass">Password</label>
+      <div class="field">
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+        <button type="button" class="show" aria-label="Show password">Show</button>
+      </div>
+      <p class="note" data-for="password" aria-live="polite"></p>
+      <button class="go">Log in</button>
+    </form>
+    <p class="swap">New here? <button type="button" data-to="signup">Create an account</button></p>
+  </section>
+  <section id="signup" aria-labelledby="signup-title" hidden>
+    <h1 id="signup-title">Create your account</h1>
+    <form data-action="signup" novalidate>
+      <label for="signup-name">Username</label>
+      <div class="field">
+        <input id="signup-name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
+        <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <p class="note" data-for="username" aria-live="polite"></p>
+      <label for="signup-pass">Password</label>
+      <div class="field">
+        <input id="signup-pass" name="password" type="password" autocomplete="new-password" maxlength="200" required>
+        <button type="button" class="show" aria-label="Show password">Show</button>
+      </div>
+      <p class="note" data-for="password" aria-live="polite"></p>
+      <button class="go">Create account</button>
+    </form>
+    <p class="swap">Already have one? <button type="button" data-to="login">Log in</button></p>
+  </section>
+</main>
+</body>
+</html>
