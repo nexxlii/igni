@@ -42,7 +42,20 @@
     </nav>
     <section class="nb-paper" id="nb-paper">
       <input id="nb-title" class="nb-title" maxlength="100" placeholder="Page title" aria-label="Page title" autocomplete="off">
-      <textarea id="nb-body" class="nb-body" maxlength="50000" placeholder="Write your notes here. Start a line with - to make a list." aria-label="Notes"></textarea>
+      <div class="nb-tools" id="nb-tools" role="toolbar" aria-label="Formatting">
+        <button type="button" class="nb-tl" data-cmd="bold" aria-label="Bold" title="Bold"><b>B</b></button>
+        <button type="button" class="nb-tl" data-cmd="italic" aria-label="Italic" title="Italic"><i>I</i></button>
+        <button type="button" class="nb-tl" data-cmd="underline" aria-label="Underline" title="Underline"><u>U</u></button>
+        <span class="nb-sep"></span>
+        <select id="nb-font" class="nb-pick" aria-label="Font"></select>
+        <select id="nb-size" class="nb-pick" aria-label="Text size"></select>
+        <span class="nb-sep"></span>
+        <div class="nb-colgroup"><span class="nb-tl-lbl">A</span><div class="nb-swatches" id="nb-fore" aria-label="Text colour"></div></div>
+        <div class="nb-colgroup"><span class="nb-tl-lbl nb-mark-ic">▰</span><div class="nb-swatches" id="nb-mark" aria-label="Highlight"></div></div>
+        <span class="nb-sep"></span>
+        <button type="button" class="nb-tl" data-cmd="removeFormat" aria-label="Clear formatting" title="Clear formatting">⌫</button>
+      </div>
+      <div id="nb-body" class="nb-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes" data-placeholder="Write your notes here…"></div>
       <div class="nb-foot"><span id="nb-state" role="status"></span><button type="button" id="nb-read">Read aloud</button><button type="button" id="nb-drop">Delete page</button></div>
     </section>
   </div>

@@ -185,11 +185,56 @@ function drawPages() {
   }));
   $('nb-list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+// ---- Rich text editor: fonts, sizes, colours, highlight ----
+const FONTS = [['Font', ''], ['Serif', 'Georgia, "Times New Roman", serif'], ['Mono', 'ui-monospace, "Courier New", monospace'], ['Rounded', '"Trebuchet MS", "Segoe UI", sans-serif'], ['Handwritten', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive']];
+const SIZES = [['Small', '2'], ['Normal', '3'], ['Big', '5'], ['Huge', '7']];
+const FORE = ['#2f2a33', '#d9534a', '#ff9440', '#e0a500', '#3f8f78', '#3f78a8', '#7a6bc4', '#e79ab8', '#ffffff'];
+const MARK = ['none', '#ffe36b', '#ffb3b3', '#b4ecc0', '#a9d6ff', '#dcc4ff', '#ffcf9e'];
+const KEEP_TAG = /^(B|I|U|S|SPAN|FONT|BR|DIV|P|UL|OL|LI|STRONG|EM)$/;
+const KEEP_STYLE = ['color', 'background-color', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-line'];
+function clean(html) {
+  const box = document.createElement('div');
+  box.innerHTML = html || '';
+  box.querySelectorAll('*').forEach((n) => {
+    if (!KEEP_TAG.test(n.tagName)) { n.replaceWith(...n.childNodes); return; } // drop scripts etc., keep their text
+    [...n.attributes].forEach((a) => { if (a.name !== 'style' && !(n.tagName === 'FONT' && ['color', 'face', 'size'].includes(a.name))) n.removeAttribute(a.name); });
+    if (n.style) [...n.style].forEach((p) => { if (!KEEP_STYLE.includes(p)) n.style.removeProperty(p); });
+  });
+  return box.innerHTML;
+}
+const bodyText = (s) => { const d = document.createElement('div'); d.innerHTML = s || ''; return d.textContent || ''; };
+const getBody = () => clean(text.innerHTML);
+function setBody(body) {
+  if (/<[a-z][\s\S]*>/i.test(body || '')) text.innerHTML = clean(body);
+  else { text.replaceChildren(); (body || '').split('\n').forEach((line, i) => { if (i) text.append(document.createElement('br')); if (line) text.append(document.createTextNode(line)); }); }
+}
+(function setupEditor() {
+  try { document.execCommand('styleWithCSS', false, true); } catch { /* old browser */ }
+  const run = (cmd, val) => { text.focus(); try { document.execCommand(cmd, false, val); } catch { /* unsupported */ } typed(); };
+  const mark = (col) => { text.focus(); try { if (!document.execCommand('hiliteColor', false, col)) document.execCommand('backColor', false, col); } catch { /* unsupported */ } typed(); };
+  $('nb-tools').addEventListener('mousedown', (e) => { if (e.target.closest('button, .nb-sw, select')) e.preventDefault(); }); // keep the selection
+  $('nb-tools').querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => run(b.dataset.cmd)));
+  const font = $('nb-font'); FONTS.forEach(([n, v]) => font.append(new Option(n, v)));
+  font.addEventListener('change', () => { if (font.value) run('fontName', font.value); font.selectedIndex = 0; });
+  const size = $('nb-size'); SIZES.forEach(([n, v]) => size.append(new Option(n, v))); size.selectedIndex = 1;
+  size.addEventListener('change', () => run('fontSize', size.value));
+  const swatch = (host, col, apply) => {
+    const b = el('button', 'nb-sw'); b.type = 'button';
+    if (col === 'none') { b.classList.add('none'); b.textContent = '⦸'; b.setAttribute('aria-label', 'No highlight'); }
+    else { b.style.background = col; b.setAttribute('aria-label', col); }
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => apply(col === 'none' ? 'transparent' : col));
+    host.append(b);
+  };
+  FORE.forEach((c) => swatch($('nb-fore'), c, (col) => run('foreColor', col)));
+  MARK.forEach((c) => swatch($('nb-mark'), c, mark));
+  text.addEventListener('paste', (e) => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); }); // plain text only
+})();
 const slideIn = () => tween($('nb-paper'), [{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], 300);
 function openPage(p) {
   page = p;
   title.value = p.title;
-  text.value = p.body;
+  setBody(p.body);
   text.scrollTop = 0;
   state.textContent = '';
   drawPages();
@@ -224,8 +269,8 @@ $('nb-drop').addEventListener('click', async () => {
 });
 
 // ---- Counting words for missions, a few seconds at a time ----
-const count = (s) => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
-const letters = (s) => (s.match(/\p{L}/gu) || []).length;
+const count = (s) => (bodyText(s).match(/[\p{L}\p{N}]+/gu) || []).length;
+const letters = (s) => (bodyText(s).match(/\p{L}/gu) || []).length;
 let newWords = 0, newLetters = 0, longPages = 0, wordTimer;
 function tellWords() {
   clearTimeout(wordTimer);
@@ -238,7 +283,7 @@ function tellWords() {
 let timer, dirty = false, saving = null;
 function typed() {
   page.title = title.value;
-  page.body = text.value;
+  page.body = getBody();
   dirty = true;
   state.textContent = 'Saving…';
   const current = $('nb-list').querySelector('[aria-current]');
@@ -269,17 +314,6 @@ addEventListener('pagehide', () => {
   if (dirty && page) fetch('/api/pages', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: page }) });
 });
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
-// Enter continues a "- " or "1. " list; Enter on an empty point ends it
-text.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || e.shiftKey || e.isComposing || text.selectionStart !== text.selectionEnd) return;
-  const start = text.value.lastIndexOf('\n', text.selectionStart - 1) + 1;
-  const m = /^(\s*)([-*•]|(\d+)\.)\s+/.exec(text.value.slice(start, text.selectionStart));
-  if (!m) return;
-  e.preventDefault();
-  if (start + m[0].length === text.selectionStart) text.setRangeText('', start, text.selectionStart, 'end');
-  else text.setRangeText(`\n${m[1]}${m[3] ? `${Number(m[3]) + 1}.` : m[2]} `, text.selectionStart, text.selectionStart, 'end');
-  typed();
-});
 
 // ---- AI quiz ----
 const quiz = $('qz'), stage = $('qz-body');
@@ -501,14 +535,15 @@ $('nb-quiz').addEventListener('click', pickLevel);
 $('nb-helper').addEventListener('click', async () => {
   await save();
   helper.open({ book, page, save, add(words) {
-    text.value = `${text.value.trimEnd()}${text.value.trim() ? '\n\n' : ''}${words}\n`;
+    if (text.textContent.trim()) { text.append(document.createElement('br')); text.append(document.createElement('br')); }
+    words.split('\n').forEach((line, i) => { if (i) text.append(document.createElement('br')); text.append(document.createTextNode(line)); });
     typed();
     text.scrollTop = text.scrollHeight;
   } });
 });
 $('nb-read').addEventListener('click', async () => {
   track('read');
-  const problem = await voice.read(`${title.value}\n\n${text.value}`);
+  const problem = await voice.read(`${title.value}\n\n${text.innerText}`);
   if (problem) state.textContent = problem;
 });
 $('qz-close').addEventListener('click', closeQuiz);

@@ -14,6 +14,7 @@ let beforeLeave = null; // a page can finish saving first
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-go]');
   if (!b) return;
+  try { clickTick(); } catch { /* no sound yet */ } // soft click as the page changes
   await beforeLeave?.();
   const page = b.closest('.app');
   if (page) await tween(page, [{}, { opacity: 0, transform: 'translateY(40px) scale(.95)' }], 180, 'ease-in');
@@ -384,3 +385,14 @@ function myWhere() {
 function ping() { if (!document.hidden && !document.querySelector('.auth')?.checkVisibility()) ask('/api/ping', { where: myWhere() }).catch(() => { /* heartbeat is best-effort */ }); }
 ping();
 setInterval(ping, 45000);
+
+// ---- Interface sounds: a tick on hover, a click on page change, a woosh when a panel opens ----
+addEventListener('pointerdown', () => readySound(), true); // unlock audio on the first tap so later hovers can tick
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  let lastTick = 0;
+  addEventListener('pointerover', (e) => {
+    if (!e.target.closest?.('button, a[href], summary, [data-sheet], [data-open], .tt-item, .goals li, .friend-row, .admin-row')) return;
+    const now = performance.now(); if (now - lastTick < 70) return; lastTick = now; // don't machine-gun on nested bits
+    hoverTick();
+  });
+}

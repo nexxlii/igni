@@ -90,7 +90,9 @@ const LEVELS = {
   hard: 'Make the questions hard: ask why and how, let the student compare things or use an idea in a new situation, and make wrong options very believable. Avoid questions that only repeat a sentence from the notes.',
   expert: 'Make the questions very hard, like the last question of a tough exam: combine two or more ideas from the notes, use new situations and cause-and-effect chains, and make the wrong options common real mistakes. Never ask something you can answer by copying one sentence from the notes.',
 };
-const notesText = (pages) => pages.map((p) => `${p.title}\n${p.body}`.trim()).filter(Boolean).join('\n\n').slice(0, 60000);
+// Notes are kept as light HTML (colours, highlights, sizes); strip it back to plain text for the AI.
+const stripTags = (s) => String(s || '').replace(/<(br|\/p|\/div|\/li)[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+const notesText = (pages) => pages.map((p) => `${p.title}\n${stripTags(p.body)}`.trim()).filter(Boolean).join('\n\n').slice(0, 60000);
 const enoughNotes = (text) => text.replace(/\s/g, '').length >= 150;
 const quizPrompt = (text, level, grades = []) => `You write practice quizzes for school students. Below are one student's own notes.
 
@@ -160,4 +162,4 @@ function readGrade(g) {
   const spelling = (Array.isArray(g.spelling) ? g.spelling : []).filter((s) => isText(s?.was, 80) && isText(s?.is, 80) && s.was.toLowerCase() !== s.is.toLowerCase()).slice(0, 10).map((s) => ({ was: s.was, is: s.is }));
   return { score, good: isText(g.good) ? g.good : '', wrong: (Array.isArray(g.wrong) ? g.wrong : []).filter((w) => isText(w)).slice(0, 6), spelling };
 }
-export { checkItem, checkTask, checkNotebook, checkPage, checkGrade, notesText, enoughNotes, quizPrompt, readQuiz, checkAnswer, gradePrompt, readGrade };
+export { checkItem, checkTask, checkNotebook, checkPage, checkGrade, notesText, stripTags, enoughNotes, quizPrompt, readQuiz, checkAnswer, gradePrompt, readGrade };

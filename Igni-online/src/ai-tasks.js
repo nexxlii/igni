@@ -1,6 +1,6 @@
 // Everything the AI helper can do: the instructions it gets, and checks on what it sends back.
 // `get(name, notebook)` gives the student's own saved things.
-import { notesText } from './checks.js';
+import { notesText, stripTags } from './checks.js';
 const HELPER = `You are the friendly study helper inside Igni, a study website for school students.
 - Answer in the language the student writes in, in plain, warm words. Keep it short. No Markdown, no emoji.
 - Help them understand: give steps, examples and hints. Say so when you are not sure, and never make up facts.
@@ -34,8 +34,8 @@ function overview(get, day) {
 function everyPage(get, question, here, room = 60000) {
   const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [])];
   const pages = get('notebooks').flatMap((b) => get('pages', b.id).filter((p) => p.title || p.body.trim()).map((p) => {
-    const all = `${b.name} ${p.title} ${p.body}`.toLowerCase();
-    return { name: `${b.name} > ${p.title || 'Untitled page'}`, body: p.body, updated: p.updated || 0, score: (p.id === here.page ? 1000 : b.id === here.notebook ? 100 : 0) + words.filter((w) => all.includes(w)).length };
+    const body = stripTags(p.body), all = `${b.name} ${p.title} ${body}`.toLowerCase();
+    return { name: `${b.name} > ${p.title || 'Untitled page'}`, body, updated: p.updated || 0, score: (p.id === here.page ? 1000 : b.id === here.notebook ? 100 : 0) + words.filter((w) => all.includes(w)).length };
   })).sort((a, b) => b.score - a.score || b.updated - a.updated);
   const out = [], left = [];
   for (const p of pages) {

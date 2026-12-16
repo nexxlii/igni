@@ -104,6 +104,7 @@ $('dock-handle').addEventListener('click', () => slideDock(dock.classList.contai
 try { if (localStorage.getItem('drsn-dock') === 'shut') slideDock(false); } catch { /* storage is off */ }
 async function leaveHome(b, path) {
   camp.stop();
+  try { clickTick(); } catch { /* no sound yet */ } // soft click as the page changes
   if (styleTimer) await keepStyle();
   await tween(b, [{}, { opacity: 0, transform: 'translateY(24px) scale(1.15)' }], 200, 'ease-in');
   go(path);

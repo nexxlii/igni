@@ -3,6 +3,7 @@ const aside = () => (matchMedia('(max-width: 760px)').matches ? 'translateY(100%
 async function slideOpen(sheet) {
   sheet.showModal();
   sheet.scrollTop = 0;
+  try { woosh(); } catch { /* no sound yet */ } // airy sweep as the panel slides in
   await tween(sheet, [{ transform: aside() }, { transform: 'none' }], 420, 'cubic-bezier(.2, 1, .3, 1)');
 }
 async function shut(sheet) {
