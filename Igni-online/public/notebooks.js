@@ -226,17 +226,24 @@ function styleSelection(prop, value) {
 (function setupEditor() {
   const css = () => { try { document.execCommand('styleWithCSS', false, true); } catch { /* old browser */ } };
   css();
-  const run = (cmd, val) => { text.focus(); css(); try { document.execCommand(cmd, false, val); } catch { /* unsupported */ } typed(); };
+  // Remember the last selection *inside* the editor, so a toolbar action still targets it after focus
+  // moves to a font/size dropdown. This is what makes bold/font/size/colour/highlight reliable.
+  let lastRange = null;
+  const saveNow = () => { const s = window.getSelection(); if (s && s.rangeCount && text.contains(s.getRangeAt(0).commonAncestorContainer)) lastRange = s.getRangeAt(0).cloneRange(); return lastRange; };
+  document.addEventListener('selectionchange', saveNow);
+  const restore = () => { if (!lastRange) return; const s = window.getSelection(); s.removeAllRanges(); s.addRange(lastRange); };
+  const run = (cmd, val) => { text.focus(); restore(); css(); try { document.execCommand(cmd, false, val); } catch { /* unsupported */ } saveNow(); typed(); };
   // Colour + highlight: try execCommand, and if the browser leaves the content untouched, wrap the selection ourselves.
   const paint = (prop, col, ...cmds) => {
-    text.focus(); css();
+    text.focus(); restore(); css();
     const before = text.innerHTML;
     for (const c of cmds) { try { if (document.execCommand(c, false, col)) break; } catch { /* try next */ } }
     if (text.innerHTML === before) styleSelection(prop, col);
-    typed();
+    saveNow(); typed();
   };
   const mark = (col) => paint('background-color', col, 'hiliteColor', 'backColor');
-  $('nb-tools').addEventListener('mousedown', (e) => { if (e.target.closest('button, .nb-sw, select')) e.preventDefault(); }); // keep the selection
+  // Buttons/swatches keep the selection on mousedown; selects must open their dropdown, so we don't block them.
+  $('nb-tools').addEventListener('mousedown', (e) => { if (e.target.closest('button, .nb-sw')) e.preventDefault(); });
   $('nb-tools').querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => run(b.dataset.cmd)));
   const font = $('nb-font'); FONTS.forEach(([n, v]) => font.append(new Option(n, v)));
   font.addEventListener('change', () => { if (font.value) run('fontName', font.value); font.selectedIndex = 0; });

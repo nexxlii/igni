@@ -249,11 +249,14 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .dock-list .side-item.active { background: color-mix(in srgb, var(--go) 15%, var(--field)); box-shadow: inset 3px 0 0 var(--go); }
 .dock-list .side-item.active > svg { color: var(--go); }
 /* The Camp button: a round centre-piece. Tapping it leaves whatever page you're on and shows the campfire. */
-.dock-list .camp-btn { align-self: center; flex: 0 0 auto; width: 4rem; height: 4rem; margin: .7rem 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--field); box-shadow: 0 0 0 2px var(--line); transition: transform .15s ease, background .2s ease; }
-.dock-list .camp-btn > svg { width: 2rem; height: 2rem; color: var(--go); }
-.dock-list .camp-btn.active { background: var(--go); box-shadow: 0 8px 22px color-mix(in srgb, var(--go) 45%, transparent); }
-.dock-list .camp-btn.active > svg { color: var(--on-go); }
-.dock-list .camp-btn:hover { transform: scale(1.07); }
+.dock-list .camp-btn { align-self: center; flex: 0 0 auto; margin: .7rem 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: .35rem; background: none; box-shadow: none; }
+.dock-list .camp-btn .camp-disc { width: 4rem; height: 4rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--field); box-shadow: 0 0 0 2px var(--line); transition: transform .15s ease, background .2s ease; }
+.dock-list .camp-btn .camp-disc svg { width: 2rem; height: 2rem; color: var(--go); }
+.dock-list .camp-btn .camp-label { font-size: .85rem; font-weight: 700; color: var(--soft); }
+.dock-list .camp-btn.active .camp-disc { background: var(--go); box-shadow: 0 8px 22px color-mix(in srgb, var(--go) 45%, transparent); }
+.dock-list .camp-btn.active .camp-disc svg { color: var(--on-go); }
+.dock-list .camp-btn.active .camp-label { color: var(--go); }
+.dock-list .camp-btn:hover .camp-disc { transform: scale(1.07); }
 .side-item.ghost-item > svg { color: #ff9440; }
 .side-item em { margin-left: auto; padding: 0 .42rem; border-radius: 8px; background: var(--go); color: var(--on-go); font-style: normal; font-size: .78rem; font-weight: 800; }
 .side-sep { height: 1px; margin: .4rem .5rem; background: var(--line); }
@@ -312,7 +315,8 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .chat-bubble { max-width: 76%; padding: .5rem .8rem; border-radius: 14px; background: var(--field); line-height: 1.35; overflow-wrap: anywhere; }
 .chat-msg.mine .chat-bubble { background: var(--go); color: var(--on-go); }
 .teams-compose { display: flex; gap: .5rem; margin-top: .6rem; }
-.teams-compose input { flex: 1; padding: .7rem 1rem; border-radius: 12px; background: var(--field); color: var(--text); border: 0; font: inherit; }
+.teams-compose input { flex: 1; height: auto; min-height: 2.9rem; padding: .7rem 1rem; border-radius: 12px; background: var(--field); color: var(--text); caret-color: var(--go); border: 0; font-size: 1rem; }
+.teams-compose input::placeholder { color: var(--soft); }
 .teams-compose .go { flex: none; padding: 0 1.3rem; }
 @media (max-width: 760px) { .teams { grid-template-columns: 1fr; } .teams-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 .6rem; } .teams-main, .teams { min-height: 0; } }
 .show-av { position: absolute; top: .8rem; right: .8rem; width: 2.8rem; height: 2.8rem; z-index: 2; border-radius: 50%; box-shadow: 0 2px 10px rgb(0 0 0 / .45); } .show-av svg { width: 100%; display: block; border-radius: 50%; }
