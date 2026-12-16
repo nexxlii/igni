@@ -59,9 +59,9 @@ buddy.addEventListener('pointerenter', wave);
 const WORDS = ['Boo!', 'Yay!', 'Hehe', 'Whee!', 'Hop!', 'Hi!'];
 let hops = 0;
 setInterval(() => { if (hops) track('poke', hops); hops = 0; }, 4000);
-buddy.addEventListener('pointerenter', () => { $('hi').textContent = 'Hi!'; });
-buddy.addEventListener('click', () => { $('hi').textContent = WORDS[hops++ % WORDS.length]; wave(); tween(buddy, [{ transform: 'none' }, { transform: 'translateY(-26px)' }, { transform: 'none' }], 420, 'ease-in-out'); });
-buddy.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); wave(); } });
+buddy.addEventListener('pointerenter', () => { $('hi').textContent = WORDS[hops++ % WORDS.length]; });
+buddy.addEventListener('click', () => openSheet('customize')); // the ghost itself is the way into customize
+buddy.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet('customize'); } });
 
 // ---- Looks and sound ----
 const ON_GHOST = ['hat', 'face', 'neck', 'hand', 'aura'], IN_CAMP = ['pet', 'decor', 'sky', 'flame'], SLOTS = [...ON_GHOST, ...IN_CAMP, 'theme'];
@@ -249,8 +249,18 @@ async function openSheet(id) {
   if (id === 'customize') customize();
   slideOpen($(id));
 }
-document.querySelectorAll('[data-sheet]').forEach((b) => b.addEventListener('click', () => openSheet(b.dataset.sheet)));
-$('helper-btn').addEventListener('click', () => helper.open());
+// ---- Sidebar tabs: one is active at a time; the ghost (home) is active whenever no panel is open ----
+const ghostTab = document.querySelector('[data-home]');
+const setActive = (btn) => document.querySelectorAll('.dock-list .side-item').forEach((b) => b.classList.toggle('active', b === btn));
+document.querySelectorAll('[data-sheet]').forEach((b) => b.addEventListener('click', () => { setActive(b); openSheet(b.dataset.sheet); }));
+document.querySelectorAll('[data-open], [data-study]').forEach((b) => b.addEventListener('click', () => setActive(b)));
+$('helper-btn').addEventListener('click', () => { setActive($('helper-btn')); helper.open(); });
+// Ghost tab = the main view: close any open panel and return to the campfire
+ghostTab.addEventListener('click', () => { document.querySelectorAll('dialog.sheet[open]').forEach(shut); setActive(ghostTab); });
+// Back to the ghost tab whenever the last panel closes (cross, Esc or tapping outside)
+document.querySelectorAll('dialog.sheet').forEach((s) => s.addEventListener('close', () => { if (!document.querySelector('dialog[open]')) setActive(ghostTab); }));
+// Rest the scene's animations while the window/tab is in the background
+document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('scene-rest', document.hidden));
 
 // Tapping a "you earned this!" pop-up opens the right sheet and points out the one you got.
 async function openEarned(kind, title) {

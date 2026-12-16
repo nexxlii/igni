@@ -327,7 +327,7 @@ const TOUR = [
   { sel: '.dock-list [data-sheet="focus"]', title: 'Focus timer', text: 'Line up study blocks — like 5 min biology, then 5 min physics. Finish them to earn achievements.' },
   { sel: '#streak-btn', title: 'Streak & embers', text: 'Studying, passing quizzes and keeping your daily streak earn you embers — and embers raise your level.' },
   { sel: '.dock-list [data-sheet="missions"]', title: 'Missions', text: 'Small daily goals. Tick them off for bonus embers.' },
-  { sel: '.dock-list [data-sheet="customize"]', title: 'Customize', text: 'Spend your embers here to unlock cosmetics for your campfire camp.' },
+  { sel: '#buddy', title: 'Your ghost', text: 'Click your ghost any time to rename it and spend embers on hats, auras and camp decorations.' },
   { sel: '.dock-list [data-sheet="board"]', title: 'Leaderboard', text: 'See who has the most embers and the most study time.' },
   { sel: '.dock-list [data-sheet="friends"]', title: 'Friends', text: 'Add classmates by username and compare your progress.' },
   { title: "You're all set! 🔥", text: 'Open this menu any time from the campfire. Now go earn your first embers.' },

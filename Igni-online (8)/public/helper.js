@@ -1,6 +1,7 @@
 // The AI helper: a panel that slides in from the side, on the homepage and inside notebooks
 const aside = () => (matchMedia('(max-width: 760px)').matches ? 'translateY(100%)' : 'translateX(100%)');
 async function slideOpen(sheet) {
+  document.documentElement.classList.add('sheeting'); // closes the campfire scene + stops its animations while a panel is up
   sheet.showModal();
   sheet.scrollTop = 0;
   try { woosh(); } catch { /* no sound yet */ } // airy sweep as the panel slides in
@@ -9,6 +10,7 @@ async function slideOpen(sheet) {
 async function shut(sheet) {
   await tween(sheet, [{ transform: 'none' }, { transform: aside() }], 220, 'ease-in');
   sheet.close();
+  if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('sheeting'); // last panel closed — bring the scene back
 }
 document.querySelectorAll('.sheet').forEach((s) => {
   s.addEventListener('cancel', (e) => { e.preventDefault(); shut(s); });
