@@ -236,7 +236,8 @@ $('c-nick').addEventListener('click', async () => { await shut($('customize')); 
 async function openSheet(id) {
   if (id === 'focus') { setupFocus(); slideOpen($('focus')); loadFocusSubs().then(() => { if ($('focus').open && !focus.running()) setupFocus(); }); return; }
   if (id === 'board') { boardRows = null; $('board-note').textContent = ''; loadBoard(); return slideOpen($('board')); }
-  if (id === 'friends') { $('friend-note').textContent = ''; loadFriends(); return slideOpen($('friends')); }
+  if (id === 'friends') { openFriends(); return slideOpen($('friends')); }
+  if (id === 'qna') return slideOpen($('qna'));
   if (id === 'admin') { adminUsers = null; $('admin-search').value = ''; loadAdmin(); return slideOpen($('admin')); }
   try { await loadProfile(); if (id === 'grades') await loadGrades(); } catch (err) { return toast(errorText(err), () => openSheet(id)); }
   if (id === 'customize') customize();
@@ -361,30 +362,70 @@ function drawBoard() {
     : (rows.length ? 'Everyone who studies here, ranked. Earn embers and study time to climb.' : '');
 }
 
-// ---- Friends ----
+// ---- Friends + requests + who's online ----
+let friendTab = 'friends';
+function badge(id, n) { const b = $(id); if (!b) return; b.textContent = n; b.hidden = !n; }
+const dot = (online) => { const d = el('i', `pres${online ? ' on' : ''}`); d.title = online ? 'Online' : 'Offline'; return d; };
+function openFriends() {
+  friendTab = 'friends'; $('friend-note').textContent = '';
+  setFriendTab('friends'); loadFriends(); loadRequests();
+}
+function setFriendTab(tab) {
+  friendTab = tab;
+  $('friend-tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ftab === tab));
+  $('friends-list').hidden = tab !== 'friends';
+  $('requests-pane').hidden = tab !== 'requests';
+}
 async function loadFriends() {
   $('friends-list').replaceChildren(el('li', 'board-load', 'Loading…'));
-  let friends, demo;
-  try { const res = await ask('/api/friends'); friends = res.friends || []; demo = res.demo; }
+  let friends, demo, pending = 0;
+  try { const res = await ask('/api/friends'); friends = res.friends || []; demo = res.demo; pending = res.pending || 0; }
   catch { $('friends-list').replaceChildren(el('li', 'board-load', 'Friends show once this is online.')); return; }
-  $('friend-note').textContent = demo && !$('friend-note').textContent ? 'Try-out version: you can only add accounts made in this browser. Online, you can add anyone.' : $('friend-note').textContent;
-  if (!friends.length) return $('friends-list').replaceChildren(el('li', 'board-load', 'No friends yet. Add someone by their username above.'));
+  badge('req-badge', pending);
+  if (demo && !$('friend-note').textContent) $('friend-note').textContent = 'Try-out version: you can only add accounts made in this browser. Online, you can add anyone.';
+  if (!friends.length) return $('friends-list').replaceChildren(el('li', 'board-load', 'No friends yet. Send someone a request above.'));
   $('friends-list').replaceChildren(...friends.map((fr) => {
     const li = el('li', 'friend-row'), main = el('div', 'friend-main');
-    main.append(el('b', '', fr.name), el('span', 'friend-stats', `${fr.embers.toLocaleString('en-GB')} embers · ${studied(fr.mins)} · Level ${fr.level}`));
+    const top = el('b', ''); top.append(dot(fr.online), document.createTextNode(fr.name));
+    main.append(top, el('span', 'friend-stats', `${fr.online ? fr.activity + ' · ' : ''}${fr.embers.toLocaleString('en-GB')} embers · ${studied(fr.mins)} · Level ${fr.level}`));
     const x = el('button', 'mini'); x.textContent = '✕'; x.title = `Remove ${fr.name}`; x.setAttribute('aria-label', `Remove ${fr.name}`);
     x.addEventListener('click', async () => { try { await ask('/api/friends/remove', { username: fr.username }); } catch (err) { return toast(errorText(err), async () => {}); } loadFriends(); });
     li.append(main, x);
     return li;
   }));
 }
+async function loadRequests() {
+  let incoming = [], outgoing = [];
+  try { const res = await ask('/api/friends/requests'); incoming = res.incoming || []; outgoing = res.outgoing || []; } catch { /* online only */ }
+  badge('req-badge', incoming.length);
+  $('req-in').replaceChildren(...(incoming.length ? incoming.map((r) => {
+    const li = el('li', 'friend-row'), main = el('div', 'friend-main'); main.append(el('b', '', r.name));
+    const yes = el('button', 'mini wide', 'Accept'), no = el('button', 'mini wide', 'Decline');
+    yes.addEventListener('click', async () => { try { await ask('/api/friends/accept', { username: r.username }); readySound(); diDing(); } catch (err) { return toast(errorText(err), async () => {}); } openFriends(); });
+    no.addEventListener('click', async () => { try { await ask('/api/friends/decline', { username: r.username }); } catch (err) { return toast(errorText(err), async () => {}); } loadRequests(); });
+    const acts = el('div', 'admin-acts'); acts.append(yes, no); li.append(main, acts);
+    return li;
+  }) : [el('li', 'board-load', 'No incoming requests.')]));
+  $('req-out').replaceChildren(...(outgoing.length ? outgoing.map((r) => {
+    const li = el('li', 'friend-row'), main = el('div', 'friend-main'); main.append(el('b', '', r.name), el('span', 'friend-stats', 'Waiting for them to accept'));
+    const cancel = el('button', 'mini wide', 'Cancel');
+    cancel.addEventListener('click', async () => { try { await ask('/api/friends/decline', { username: r.username }); } catch (err) { return toast(errorText(err), async () => {}); } loadRequests(); });
+    li.append(main, cancel);
+    return li;
+  }) : [el('li', 'board-load', 'Nothing sent.')]));
+}
+$('friend-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ftab]'); if (b) setFriendTab(b.dataset.ftab); });
 $('friend-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('friend-name').value.trim();
   if (!name) return;
   $('friend-note').textContent = '';
-  try { const r = await ask('/api/friends/add', { username: name }); $('friend-name').value = ''; $('friend-note').textContent = `Added ${r.name || name}.`; readySound(); diDing(); loadFriends(); }
-  catch (err) { $('friend-note').textContent = errorText(err); }
+  try {
+    const r = await ask('/api/friends/add', { username: name });
+    $('friend-name').value = ''; readySound(); diDing();
+    $('friend-note').textContent = r.accepted ? `You're now friends with ${r.name}.` : `Request sent to ${r.name}.`;
+    loadFriends(); loadRequests();
+  } catch (err) { $('friend-note').textContent = errorText(err); }
 });
 
 // ---- Admin ----
@@ -400,10 +441,20 @@ function drawAdmin() {
   const list = adminUsers.filter((u) => !q || u.username.toLowerCase().includes(q) || (u.nickname || '').toLowerCase().includes(q));
   if (!list.length) return $('admin-list').replaceChildren(el('li', 'board-load', adminUsers.length ? 'No one matches that.' : 'No users yet.'));
   $('admin-list').replaceChildren(...list.map((u) => {
-    const li = el('li', `admin-row${u.banned ? ' banned' : ''}`), main = el('div', 'friend-main');
-    main.append(el('b', '', (u.nickname || u.username) + (u.admin ? ' · admin' : u.banned ? ' · banned' : '')), el('span', 'friend-stats', `@${u.username} · ${u.embers.toLocaleString('en-GB')} embers · ${studied(u.mins)} · Level ${u.level}`));
+    const tag = u.admin ? ' · admin' : u.banned ? ' · banned' : u.suspicious ? ' · suspicious' : '';
+    const li = el('li', `admin-row${u.banned ? ' banned' : ''}${u.suspicious ? ' flagged' : ''}`), main = el('div', 'friend-main');
+    const name = el('b', ''); name.append(dot(u.online), document.createTextNode((u.nickname || u.username) + tag));
+    const info = `@${u.username} · ${u.online ? u.activity + ' · ' : ''}${u.embers.toLocaleString('en-GB')} embers · ${studied(u.mins)} · Level ${u.level}`;
+    main.append(name, el('span', 'friend-stats', info));
+    if (u.suspicious) main.append(el('span', 'flag-why', `⚠ Flagged${u.flagReason ? `: ${u.flagReason}` : ''}${u.suspicious > 1 ? ` (×${u.suspicious})` : ''}`));
     li.append(main);
     if (!u.admin) {
+      const acts = el('div', 'admin-acts');
+      if (u.suspicious) {
+        const clr = el('button', 'mini wide', 'Clear flag');
+        clr.addEventListener('click', async () => { try { await ask('/api/admin/unflag', { username: u.username }); u.suspicious = 0; u.flagReason = null; drawAdmin(); } catch (err) { toast(errorText(err), async () => {}); } });
+        acts.append(clr);
+      }
       const ban = el('button', 'mini wide', u.banned ? 'Unban' : 'Ban');
       ban.addEventListener('click', async () => { try { await ask('/api/admin/ban', { username: u.username, banned: !u.banned }); u.banned = !u.banned; drawAdmin(); } catch (err) { toast(errorText(err), async () => {}); } });
       const del = el('button', 'mini wide danger', 'Remove');
@@ -413,7 +464,7 @@ function drawAdmin() {
         clearTimeout(armed); armed = null;
         try { await ask('/api/admin/delete', { username: u.username }); adminUsers = adminUsers.filter((x) => x !== u); drawAdmin(); } catch (err) { toast(errorText(err), async () => {}); }
       });
-      const acts = el('div', 'admin-acts'); acts.append(ban, del); li.append(acts);
+      acts.append(ban, del); li.append(acts);
     }
     return li;
   }));

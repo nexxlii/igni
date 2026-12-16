@@ -371,3 +371,16 @@ const tour = (() => {
     replay() { try { localStorage.removeItem(TOUR_KEY); } catch { /* storage off */ } this.start(); },
   };
 })();
+
+// ---- Presence heartbeat: tell the server who's online and what they're doing ----
+function myWhere() {
+  try { if (focus.running()) return 'Focusing'; } catch { /* focus not ready */ }
+  const p = location.pathname.replace(/\/+$/, '');
+  if (p.endsWith('/timetable')) return 'Timetable';
+  if (p.endsWith('/planner')) return 'Planner';
+  if (p.endsWith('/notebooks')) return 'Notebooks';
+  return 'On home';
+}
+function ping() { if (!document.hidden && !document.querySelector('.auth')?.checkVisibility()) ask('/api/ping', { where: myWhere() }).catch(() => { /* heartbeat is best-effort */ }); }
+ping();
+setInterval(ping, 45000);

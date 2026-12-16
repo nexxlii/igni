@@ -22,6 +22,7 @@
 </head>
 <body class="home">
 <div class="top-left"><p class="brand">Igni</p><button type="button" class="streak" id="streak-btn" data-sheet="missions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500c.8 4.500 6 6.500 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500 1.500.8 2.800-1.500 3.500-5.500z"/></svg><b id="streak-n">0</b></button><button type="button" class="streak level" id="level-btn" data-sheet="achievements"><b>Level <span id="level-n">1</span></b><i class="bar"><i id="level-bar"></i></i></button></div>
+<button type="button" class="corner-help" data-sheet="qna" aria-label="Q&amp;A and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 .9-1 1.7M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></button>
 <button type="button" class="icon-btn sound" id="sound" aria-pressed="true" aria-label="Campfire and music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h4l5 4v-13l-5 4z"/><path class="waves" d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button>
 <main>
   <h1><span id="hello"></span> <span id="name"></span></h1>
@@ -204,8 +205,38 @@
 </dialog>
 <dialog class="sheet" id="friends" aria-labelledby="friends-t">
   <div class="sheet-top"><h2 id="friends-t">Friends</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tabs" id="friend-tabs"><button type="button" data-ftab="friends" aria-pressed="true">Friends</button><button type="button" data-ftab="requests" aria-pressed="false">Requests<span class="badge" id="req-badge" hidden>0</span></button></div>
   <form id="friend-form" novalidate><div class="friend-add"><input id="friend-name" name="username" maxlength="20" autocomplete="off" placeholder="Add a friend by username"><button class="go" type="submit">Add</button></div><p class="note" id="friend-note" aria-live="polite"></p></form>
   <ul class="friends" id="friends-list"></ul>
+  <div id="requests-pane" hidden>
+    <p class="req-h">Incoming</p>
+    <ul class="friends" id="req-in"></ul>
+    <p class="req-h">Sent</p>
+    <ul class="friends" id="req-out"></ul>
+  </div>
+</dialog>
+<dialog class="sheet" id="qna" aria-labelledby="qna-t">
+  <div class="sheet-top"><h2 id="qna-t">Q&amp;A</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="qna">
+    <details><summary>Why did you make Igni?</summary><p>Because we want to make studying more efficient and better.</p></details>
+    <details><summary>How long did it take to make?</summary><p>About 2&ndash;3 months.</p></details>
+    <details><summary>Is Igni made by AI / vibecoded?</summary><p>No. Nothing here is vibecoded except the character next to the campfire and the built-in AI &mdash; everything else is hand-built.</p></details>
+    <details><summary>Is it free?</summary><p>Yep, completely free. No ads, no catch.</p></details>
+    <details><summary>Do I need an email to sign up?</summary><p>Nope &mdash; just a username and a password. No email, ever.</p></details>
+    <details><summary>Can my friends use it too?</summary><p>Yes! Share the link, add each other as friends, and see who studies the most on the leaderboard.</p></details>
+    <details><summary>What are embers?</summary><p>Points you earn by studying, passing quizzes and keeping your streak. They raise your level and unlock cosmetics for your camp.</p></details>
+    <details><summary>Is my data safe?</summary><p>Your password is encrypted and can never be read back &mdash; not even by us. Your notes stay yours.</p></details>
+  </div>
+  <div class="credits">
+    <h3>Credits</h3>
+    <p class="credit-line">Made by <b>nexxli</b> &amp; <b>joaozinho8715</b> (gon&ccedil;alo)</p>
+    <div class="credit-links">
+      <a href="https://discord.gg/your-invite" target="_blank" rel="noopener noreferrer">Discord</a>
+      <a href="https://youtube.com/@nexxli" target="_blank" rel="noopener noreferrer">YouTube &middot; nexxli</a>
+      <a href="https://youtube.com/@nexxlimc" target="_blank" rel="noopener noreferrer">YouTube &middot; nexxlimc</a>
+    </div>
+    <p class="credit-note">Nothing in Igni is vibecoded, except the campfire character and the built-in AI.</p>
+  </div>
 </dialog>
 <dialog class="sheet" id="customize" aria-labelledby="customize-t">
   <div class="sheet-top"><h2 id="customize-t">Customize</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>

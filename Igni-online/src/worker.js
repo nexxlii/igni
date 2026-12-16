@@ -12,7 +12,24 @@ const { newProfile, track, view, checkStyle, cleanProfile, goodDay, grantAll } =
 const ADMIN = 'test5';
 const isAdmin = (u) => !!u && u.username.toLowerCase() === ADMIN;
 
-const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000, ONLINE_MS = 90 * 1000;
+// Values no honest client ever sends in one update — hitting one means the data was tampered with.
+const CHEAT_CAP = { minutes: 60, focustime: 300, focus: 5, focuslong: 5 };
+function cheatReason(raw) {
+  for (const [k, val] of Object.entries(raw || {})) {
+    const n = Number(val);
+    if (Number.isFinite(n) && n > (CHEAT_CAP[k] ?? 20000)) return `${k} = ${Math.round(n)}`;
+  }
+  return null;
+}
+// Make two people friends both ways and clear any request between them.
+async function befriend(v, a, b) {
+  await v.db.batch([
+    v.db.prepare('INSERT INTO friends (user_id, friend_id) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(a, b),
+    v.db.prepare('INSERT INTO friends (user_id, friend_id) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(b, a),
+    v.db.prepare('DELETE FROM friend_requests WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(a, b),
+  ]);
+}
 const LISTS = {
   timetable: { check: checkItem, max: 500, full: 'Your timetable is full. Delete something first.' },
   planner: { check: checkTask, max: 3000, full: 'Your planner is full. Delete something first.' },
@@ -29,11 +46,12 @@ const setUp = (db) => (ready ||= db.batch([
   `CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 1)`,
   `CREATE TABLE IF NOT EXISTS hits (key TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS friends (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, friend_id))`,
+  `CREATE TABLE IF NOT EXISTS friend_requests (from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (from_id, to_id))`,
   ...Object.keys(LISTS).flatMap((name) => [
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
 ].map((s) => db.prepare(s)))
-  .then(async (r) => { try { await db.prepare('ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0').run(); } catch { /* column already there */ } return r; })
+  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } return r; })
   .catch((e) => { ready = undefined; throw e; }));
 
 class Problem extends Error {
@@ -78,6 +96,12 @@ class Visit {
   }
   async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
   async mustBeAdmin() { const u = await this.mustBeIn(); if (!isAdmin(u)) throw new Problem(403, 'Not allowed.'); return u; }
+  async flagCheat(u, reason) { // mark the account suspicious for the admin, and sign them out everywhere
+    await this.db.batch([
+      this.db.prepare('UPDATE users SET suspicious = suspicious + 1, flag_reason = ?, flag_at = ? WHERE id = ?').bind(String(reason).slice(0, 120), Date.now(), u.id),
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+    ]);
+  }
   cookie(value, age) { return { 'Set-Cookie': `session=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${this.url.protocol === 'https:' ? '; Secure' : ''}` }; }
   async startSession(id) {
     const t = randomBytes(32).toString('hex'), now = Date.now();
@@ -189,7 +213,7 @@ const api = {
     const row = await v.one('SELECT password_hash FROM users WHERE id = ?', u.id);
     if (!isKey(key) || !matches(key, row.password_hash)) throw new Problem(401, 'That password isn’t right.', 'password');
     await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id))
-      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
+      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
     return ok({}, v.cookie('', 0));
   },
 
@@ -212,14 +236,22 @@ const api = {
   },
   'GET /api/friends': async (v) => {
     const u = await v.mustBeIn();
-    const day = dayOf(null);
-    const rows = await v.all('SELECT u.id, u.nickname, u.username, p.item FROM friends f JOIN users u ON u.id = f.friend_id LEFT JOIN profiles p ON p.user_id = u.id WHERE f.user_id = ? ORDER BY u.username', u.id);
+    const day = dayOf(null), now = Date.now();
+    const rows = await v.all('SELECT u.id, u.nickname, u.username, u.last_seen, u.activity, p.item FROM friends f JOIN users u ON u.id = f.friend_id LEFT JOIN profiles p ON p.user_id = u.id WHERE f.user_id = ? ORDER BY u.username', u.id);
     const friends = rows.map((r) => {
       let s = { embers: 0, mins: 0, level: 1 };
       if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
-      return { name: r.nickname || r.username, username: r.username, embers: s.embers, mins: s.mins, level: s.level };
+      const online = !!r.last_seen && now - r.last_seen < ONLINE_MS;
+      return { name: r.nickname || r.username, username: r.username, embers: s.embers, mins: s.mins, level: s.level, online, activity: online ? (r.activity || 'Online') : null };
     });
-    return ok({ friends });
+    const pending = (await v.one('SELECT count(*) AS n FROM friend_requests WHERE to_id = ?', u.id)).n;
+    return ok({ friends, pending });
+  },
+  'GET /api/friends/requests': async (v) => {
+    const u = await v.mustBeIn();
+    const incoming = (await v.all('SELECT u.username, u.nickname FROM friend_requests r JOIN users u ON u.id = r.from_id WHERE r.to_id = ? ORDER BY r.created_at DESC', u.id)).map((r) => ({ username: r.username, name: r.nickname || r.username }));
+    const outgoing = (await v.all('SELECT u.username, u.nickname FROM friend_requests r JOIN users u ON u.id = r.to_id WHERE r.from_id = ? ORDER BY r.created_at DESC', u.id)).map((r) => ({ username: r.username, name: r.nickname || r.username }));
+    return ok({ incoming, outgoing });
   },
   'POST /api/friends/add': async (v) => {
     const u = await v.mustBeIn(), { username } = await readJson(v.req);
@@ -227,25 +259,56 @@ const api = {
     const other = name && await v.one('SELECT id, username, nickname FROM users WHERE username = ?', name);
     if (!other) throw new Problem(404, 'No player with that name. Check the spelling.');
     if (other.id === u.id) throw new Problem(400, 'That’s you!');
-    await v.run('INSERT INTO friends (user_id, friend_id) VALUES (?, ?) ON CONFLICT DO NOTHING', u.id, other.id);
+    const label = other.nickname || other.username;
+    if (await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id)) throw new Problem(409, `${label} is already your friend.`);
+    if (await v.one('SELECT 1 AS x FROM friend_requests WHERE from_id = ? AND to_id = ?', other.id, u.id)) { await befriend(v, u.id, other.id); return ok({ name: label, accepted: true }); }
+    if (await v.one('SELECT 1 AS x FROM friend_requests WHERE from_id = ? AND to_id = ?', u.id, other.id)) throw new Problem(409, `You already asked ${label}.`);
+    await v.run('INSERT INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)', u.id, other.id, Date.now());
+    return ok({ name: label, requested: true });
+  },
+  'POST /api/friends/accept': async (v) => {
+    const u = await v.mustBeIn(), { username } = await readJson(v.req);
+    const other = await v.one('SELECT id, username, nickname FROM users WHERE username = ?', (username || '').trim());
+    if (!other) throw new Problem(404, 'No such user.');
+    if (!await v.one('SELECT 1 AS x FROM friend_requests WHERE from_id = ? AND to_id = ?', other.id, u.id)) throw new Problem(404, 'That request is gone.');
+    await befriend(v, u.id, other.id);
     return ok({ name: other.nickname || other.username });
+  },
+  'POST /api/friends/decline': async (v) => { // decline an incoming one, or cancel one you sent
+    const u = await v.mustBeIn(), { username } = await readJson(v.req);
+    const other = await v.one('SELECT id FROM users WHERE username = ?', (username || '').trim());
+    if (other) await v.run('DELETE FROM friend_requests WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)', u.id, other.id);
+    return ok({});
   },
   'POST /api/friends/remove': async (v) => {
     const u = await v.mustBeIn(), { username } = await readJson(v.req);
-    await v.run('DELETE FROM friends WHERE user_id = ? AND friend_id = (SELECT id FROM users WHERE username = ?)', u.id, (username || '').trim());
+    const other = await v.one('SELECT id FROM users WHERE username = ?', (username || '').trim());
+    if (other) await v.run('DELETE FROM friends WHERE (user_id = ?1 AND friend_id = ?2) OR (user_id = ?2 AND friend_id = ?1)', u.id, other.id);
+    return ok({});
+  },
+  'POST /api/ping': async (v) => { // heartbeat: who's online and what they're doing
+    const u = await v.mustBeIn(), { where } = await readJson(v.req, 2_000);
+    await v.run('UPDATE users SET last_seen = ?, activity = ? WHERE id = ?', Date.now(), typeof where === 'string' ? where.slice(0, 40) : null, u.id);
     return ok({});
   },
   // ---- Admin (only the account named by ADMIN below) ----
   'GET /api/admin/users': async (v) => {
     await v.mustBeAdmin();
-    const day = dayOf(null);
-    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.created_at, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.username');
+    const day = dayOf(null), now = Date.now();
+    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
     const users = rows.map((r) => {
       let s = { embers: 0, mins: 0, level: 1 };
       if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
-      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, admin: r.username.toLowerCase() === ADMIN, joined: r.created_at };
+      const online = !!r.last_seen && now - r.last_seen < ONLINE_MS;
+      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, admin: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null };
     });
     return ok({ users });
+  },
+  'POST /api/admin/unflag': async (v) => {
+    await v.mustBeAdmin();
+    const { username } = await readJson(v.req);
+    await v.run('UPDATE users SET suspicious = 0, flag_reason = NULL, flag_at = NULL WHERE username = ?', (username || '').trim());
+    return ok({});
   },
   'POST /api/admin/ban': async (v) => {
     await v.mustBeAdmin();
@@ -262,12 +325,31 @@ const api = {
     const row = await v.one('SELECT id FROM users WHERE username = ?', name);
     if (!row) throw new Problem(404, 'No such user.');
     await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(row.id))
-      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(row.id, row.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(row.id)));
+      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(row.id, row.id), v.db.prepare('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?').bind(row.id, row.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(row.id)));
     return ok({});
   },
   'POST /api/track': async (v) => {
-    const u = await v.mustBeIn(), { counts, day, quiz } = await readJson(v.req);
-    return ok({ news: await v.changeProfile(u, (p) => track(p, counts, dayOf(day), true, quiz)) });
+    const u = await v.mustBeIn(), { counts, day, quiz } = await readJson(v.req, 20_000);
+    const raw = counts && typeof counts === 'object' ? counts : {};
+    const bad = cheatReason(raw); // obviously forged numbers → flag + sign out
+    if (bad) { await v.flagCheat(u, bad); throw new Problem(401, 'Something looked off, so you’ve been signed out.'); }
+    await v.limit(`track:${u.id}`, 1500, DAY, 'That’s a lot of updates for one day.'); // blocks mass grinding
+    const now = Date.now();
+    return ok({ news: await v.changeProfile(u, (p) => {
+      const since = Math.ceil(p.clockAt ? (now - p.clockAt) / 60000 : 1); // real minutes since the last update
+      p.clockAt = now;
+      const safe = {};
+      for (const [k, v0] of Object.entries(raw)) {
+        let n = Number(v0);
+        if (!Number.isFinite(n)) continue;
+        if (k === 'minutes') n = Math.min(n, since + 2);     // study time can't outrun the clock
+        else if (k === 'focustime') n = Math.min(n, 180);    // at most one long block per update
+        else if (k === 'focus' || k === 'focuslong') n = Math.min(n, 2);
+        else n = Math.min(n, 2000);                          // nothing else jumps by a crazy amount at once
+        safe[k] = n;
+      }
+      return track(p, safe, dayOf(day), true, quiz);
+    }) });
   },
   'POST /api/style': async (v) => {
     const u = await v.mustBeIn(), { style } = await readJson(v.req);
@@ -321,8 +403,7 @@ const api = {
     const ids = new Map((await v.all(`SELECT id, json_extract(item, '$.from') AS f FROM notebooks WHERE user_id = ? AND json_extract(item, '$.from') LIKE ?`, u.id, `${mark}:%`)).map((r) => [books[Number(r.f.split(':')[1])].old, r.id]));
     const pages = tidy('pages', d.pages).filter((x) => ids.has(x.item.notebook)).map((x) => ({ ...x.item, notebook: ids.get(x.item.notebook) }));
     await put('pages', pages);
-    const old = cleanProfile(d.profile);
-    if (old) await v.changeProfile(u, (p) => { if (old.embers > p.embers) Object.assign(p, old); });
+    // Content only — never trust self-reported embers, level or stats from the copy, or anyone could paste themselves to the top.
     return ok({ notebooks: ids.size, pages: pages.length });
   },
 };
