@@ -1,0 +1,295 @@
+// Small helpers every page uses
+const $ = (id) => document.getElementById(id);
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  if (tag === 'button') e.type = 'button';
+  return e;
+}
+
+// ---- Going to another page ----
+function go(path, replace) { replace ? location.replace(path) : location.assign(path); }
+let beforeLeave = null; // a page can finish saving first
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-go]');
+  if (!b) return;
+  await beforeLeave?.();
+  const page = b.closest('.app');
+  if (page) await tween(page, [{}, { opacity: 0, transform: 'translateY(40px) scale(.95)' }], 180, 'ease-in');
+  go(b.dataset.go);
+});
+
+// ---- Dates and times ----
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const weekday = (d) => d.getDay() || 7;
+const pretty = (t) => t.replace(/^0/, '');
+const dayText = (d, options) => d.toLocaleDateString('en-GB', options);
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// ---- Talking to the server ----
+async function ask(path, body, signal) {
+  const r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  const data = await r.json();
+  if (r.status === 401) go('/', true);
+  if (!r.ok) throw Object.assign(new Error(data.error), { field: data.field, fromSite: true });
+  return data;
+}
+const errorText = (err) => (err.fromSite ? err.message : 'Can’t reach the site. Check your connection and try again.');
+
+// ---- Popups with a form ----
+async function openPop(pop, first) {
+  pop.showModal();
+  pop.scrollTop = 0;
+  if (first && matchMedia('(min-width: 761px)').matches) first.focus();
+  await tween(pop, [{ opacity: 0, transform: 'translateY(50px) scale(.88)' }, { opacity: 1, transform: 'none' }], 420);
+}
+async function closePop(pop) {
+  await tween(pop, [{}, { opacity: 0, transform: 'translateY(30px) scale(.92)' }], 150, 'ease-in');
+  pop.close();
+}
+document.querySelectorAll('.form-pop').forEach((pop) => {
+  pop.addEventListener('cancel', (e) => { e.preventDefault(); closePop(pop); });
+  pop.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closePop(pop)));
+});
+function say(pop, text = '', bad = false, field) {
+  const p = pop.querySelector('.note');
+  p.textContent = text;
+  p.classList.toggle('bad', bad);
+  for (const f of pop.querySelector('form').elements) if (f.name && f.type !== 'radio' && f.type !== 'checkbox') f.setAttribute('aria-invalid', String(bad && f.name === field));
+}
+function sayError(pop, err) {
+  say(pop, errorText(err), true, err.field);
+  tenTun();
+  shake(pop);
+  if (err.field) pop.querySelector('form').elements[err.field]?.focus?.();
+}
+
+// ---- "Deleted. Undo" ----
+const toastBox = el('div', 'toast');
+toastBox.hidden = true;
+toastBox.setAttribute('role', 'status');
+toastBox.append(el('span'), el('button', '', 'Undo'));
+document.body.append(toastBox);
+let toastTimer;
+function toast(text, undo) {
+  toastBox.firstChild.textContent = text;
+  toastBox.lastChild.onclick = async () => {
+    try { await undo(); toastBox.hidden = true; } catch (err) { toastBox.firstChild.textContent = errorText(err); }
+  };
+  toastBox.hidden = false;
+  tween(toastBox, [{ opacity: 0, transform: 'translate(-50%, 40px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], 350);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastBox.hidden = true; }, 8000);
+}
+
+// ---- Missions and achievements: report what happened, cheer when something is earned ----
+const cheers = el('div', 'cheers');
+cheers.setAttribute('role', 'status');
+cheers.popover = 'manual'; // so it also shows above an open popup
+document.body.append(cheers);
+const toldToday = new Set();
+const QUIET = ['wave', 'style', 'look', 'night', 'early', 'weekend', 'poke', 'theme', 'cover', 'minutes'];
+// track('quiz') or track({ words: 12, letters: 60 })
+async function track(what, n = 1, more = {}) {
+  const counts = typeof what === 'string' ? { [what]: n } : { ...what };
+  for (const k of Object.keys(counts)) if (!counts[k]) delete counts[k];
+  if (Object.keys(counts).some((k) => counts[k] > 0 && !QUIET.includes(k))) {
+    const d = new Date(), h = d.getHours();
+    for (const [name, now] of [['night', h >= 21 || h < 4], ['early', h >= 4 && h < 8], ['weekend', weekday(d) > 5]]) if (now && !toldToday.has(name + iso(d))) { toldToday.add(name + iso(d)); counts[name] = 1; }
+  }
+  if (!Object.keys(counts).length) return;
+  try {
+    const r = await fetch('/api/track', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ counts, ...more, day: iso(new Date()) }) });
+    if (!r.ok) return;
+    let { news } = await r.json();
+    const won = news.filter((x) => x.type === 'Achievement');
+    if (news.length > 3 && won.length > 1) news = [...news.filter((x) => x.type !== 'Achievement'), { type: `${won.length} achievements`, title: `${won.slice(0, 2).map((x) => x.title).join(', ')}${won.length > 2 ? ' and more' : ''}`, embers: won.reduce((s, x) => s + x.embers, 0) }];
+    news.forEach((x, i) => setTimeout(() => {
+      const box = el('button', 'cheer'), text = el('div'), mission = x.type === 'Mission';
+      text.append(el('span', '', mission ? 'Mission done' : x.type), el('b', '', x.title));
+      box.append(text, el('em', '', `+${x.embers}`));
+      box.lastChild.title = 'embers';
+      box.setAttribute('aria-label', `${mission ? 'Mission done' : 'Achievement'}: ${x.title}. Tap to see it.`);
+      const toTitle = x.type === 'Achievement' ? x.title : null; // the consolidated "N achievements" box just opens the list
+      box.addEventListener('click', () => showEarned(mission ? 'missions' : 'achievements', toTitle));
+      cheers.append(box);
+      if (cheers.children.length > 3) cheers.firstChild.remove();
+      try { cheers.hidePopover(); } catch { /* wasn't open */ }
+      cheers.showPopover();
+      readySound();
+      diDing();
+      tween(box, [{ opacity: 0, transform: 'translateX(-120%)' }, { opacity: 1, transform: 'none' }], 480);
+      setTimeout(async () => { await tween(box, [{}, { opacity: 0, transform: 'translateX(-120%)' }], 260, 'ease-in'); box.remove(); if (!cheers.children.length) cheers.hidePopover(); }, 4200);
+    }, 250 + i * 700));
+    if (news.length) dispatchEvent(new Event('earned'));
+  } catch { /* counting must never get in the way */ }
+}
+// Tapping a pop-up opens where you can see it. On the home page that's a sheet; elsewhere, go home and open it there.
+function showEarned(kind, title) {
+  if (window.openEarnedSheet) return window.openEarnedSheet(kind, title);
+  try { sessionStorage.setItem('igni-earned', JSON.stringify({ kind, title })); } catch { /* storage off */ }
+  go('/home');
+}
+
+// ---- Picking colours: ready-made ones plus any colour you like ----
+const PALETTE = ['#ffbe6f', '#ff9440', '#f58f7c', '#d9534a', '#e79ab8', '#b9a5dc', '#7a6bc4', '#8dbbdc', '#3f78a8', '#8fc9b5', '#3f8f78', '#c3cf7c', '#e9d3a6', '#8a5a44', '#fff4ec', '#2f2a33'];
+function colorRow(box, name, label, get, set, colors = PALETTE) {
+  box.className = 'swatches';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', label);
+  const own = el('label', 'own'), input = el('input');
+  input.type = 'color';
+  input.id = `${name}-own`;
+  input.setAttribute('aria-label', `${label}: any colour`);
+  own.append(input);
+  const paint = () => {
+    const now = get();
+    buttons.forEach((b) => b.setAttribute('aria-pressed', b.value === now));
+    own.classList.toggle('on', !colors.includes(now));
+    input.value = now;
+  };
+  const buttons = colors.map((c) => {
+    const b = el('button');
+    b.value = c;
+    b.style.background = c;
+    b.setAttribute('aria-label', `${label} ${c}`);
+    b.addEventListener('click', () => { set(c); paint(); });
+    return b;
+  });
+  input.addEventListener('input', () => { set(input.value); paint(); });
+  box.replaceChildren(...buttons, own);
+  paint();
+}
+// Dark or light text, whichever is easier to read on a colour
+function textOn(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  return .2126 * r + .7152 * g + .0722 * b > .2 ? '#2b1811' : '#fff4ec';
+}
+
+// ---- Time spent in Igni, counted only while someone is really there ----
+let lastSeen = Date.now();
+for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(e, () => { lastSeen = Date.now(); }, { passive: true });
+setInterval(() => { if (!document.hidden && Date.now() - lastSeen < 120_000 && !document.querySelector('.auth')?.checkVisibility()) track('minutes'); }, 60_000);
+
+// ---- Focus timer: study for a set time; the site warns if you try to leave mid-session ----
+// The session lives in localStorage so it survives moving between pages, and a pill shows on every page.
+const focus = (() => {
+  const KEY = 'drsn-focus';
+  // A focus run is a PLAN: a list of blocks [{ subject, minutes }] that play one after another.
+  // State in storage: { plan, i, end, doneMin }. i is the block running now; end is when it finishes.
+  let pill, tick, ending = false;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const active = () => { const s = read(); return s && s.end > Date.now() ? s : null; };
+  const stored = () => { const s = read(); return s && Array.isArray(s.plan) ? s : null; };
+  const block = (s) => s && s.plan[s.i];
+  const left = (s) => Math.max(0, Math.round((s.end - Date.now()) / 1000));
+  const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+  function build() {
+    if (pill) return;
+    pill = el('div', 'focus-pill');
+    pill.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><b></b><button type="button" aria-label="Stop the focus timer">Stop</button>';
+    pill.querySelector('svg').style.cssText = 'width:1.25rem;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round';
+    pill.lastElementChild.addEventListener('click', giveUp);
+    document.body.append(pill);
+  }
+  const label = (s, sec) => { const b = block(s); return (b && b.subject ? `${b.subject} · ` : '') + clock(sec); };
+  function paint(dim) { // the pill fades when you leave the home page, so it's a quiet reminder, not a nag
+    if (pill) pill.classList.toggle('faded', !!dim);
+  }
+  function show() {
+    const s = active();
+    if (!s) { stop(); return; }
+    build();
+    pill.hidden = false;
+    paint(!document.body.classList.contains('home')); // quiet on other pages, full on home
+    pill.querySelector('b').textContent = label(s, left(s));
+    clearInterval(tick);
+    tick = setInterval(() => {
+      const now = active();
+      if (!now) return done();
+      pill.querySelector('b').textContent = label(now, left(now));
+    }, 1000);
+  }
+  function startBlock(s) {
+    s.end = Date.now() + Math.max(1, Math.round(block(s).minutes)) * 60000;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage off */ }
+    show();
+  }
+  async function done() { // the current block ran out
+    clearInterval(tick);
+    const s = stored();
+    if (!s || ending) { localStorage.removeItem(KEY); if (pill) pill.hidden = true; return; }
+    const just = block(s);
+    s.doneMin = (s.doneMin || 0) + (just.minutes || 0);
+    readySound(); diDing();
+    const next = s.plan[s.i + 1];
+    if (next) {
+      s.i += 1;
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage off */ }
+      // "Focus done!" for the block that finished; when it fades, the next subject starts on its own
+      cheer('Focus done!', just.subject ? `${just.subject} done — up next: ${next.subject || 'next block'}` : `Up next: ${next.subject || 'next block'}`, () => startBlock(s));
+    } else { // whole plan finished
+      localStorage.removeItem(KEY);
+      if (pill) pill.hidden = true;
+      track({ focus: 1, focustime: s.doneMin, focuslong: s.doneMin >= 45 ? 1 : 0 });
+      cheer('Focus done!', `Nice! You focused for ${s.doneMin} ${s.doneMin === 1 ? 'minute' : 'minutes'}.`);
+    }
+  }
+  let armed; // two taps to give up, so a stray click doesn't end a run
+  function giveUp() {
+    const s = active();
+    if (!s) return;
+    const btn = pill.lastElementChild;
+    if (!armed) {
+      btn.textContent = `${clock(left(s))} left — tap to give up`;
+      pill.classList.add('arming');
+      armed = setTimeout(() => { armed = null; btn.textContent = 'Stop'; pill.classList.remove('arming'); }, 3500);
+      return;
+    }
+    clearTimeout(armed); armed = null;
+    ending = true;
+    clearInterval(tick);
+    const s2 = stored();
+    const got = (s2 && s2.doneMin) || 0;
+    if (got > 0) track({ focustime: got }); // keep the minutes you did put in
+    localStorage.removeItem(KEY);
+    pill.hidden = true;
+    pill.classList.remove('arming');
+    btn.textContent = 'Stop';
+    ending = false;
+  }
+  function stop() { clearInterval(tick); if (pill) pill.hidden = true; }
+  function cheer(title, text, then) { // a small banner on whatever page you're on; `then` runs once it fades
+    const b = el('div', 'focus-done');
+    b.append(el('b', '', title), el('span', '', text));
+    document.body.append(b);
+    tween(b, [{ opacity: 0, transform: 'translate(-50%, 20px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], 400);
+    setTimeout(async () => { await tween(b, [{}, { opacity: 0 }], 300); b.remove(); then?.(); }, then ? 2600 : 5000);
+  }
+  // The browser only allows a generic "leave site?" warning, so we also show the time in the pill
+  addEventListener('beforeunload', (e) => { if (active()) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('storage', (e) => { if (e.key === KEY) show(); }); // another tab started/stopped one
+  show();
+  return {
+    running: active,
+    // plan is a list of { subject, minutes }; a bare number still works as one block
+    start(plan) {
+      const list = (Array.isArray(plan) ? plan : [{ subject: null, minutes: plan }])
+        .map((b) => ({ subject: b.subject || null, minutes: Math.max(1, Math.min(180, Math.round(b.minutes))) }))
+        .filter((b) => b.minutes);
+      if (!list.length) return 0;
+      const s = { plan: list, i: 0, doneMin: 0, end: 0 };
+      startBlock(s);
+      return list.reduce((t, b) => t + b.minutes, 0);
+    },
+    left() { const s = active(); return s ? left(s) : 0; },
+    plan() { const s = stored(); return s ? s.plan : null; },
+    at() { const s = stored(); return s ? s.i : 0; },
+    fade: paint,
+    clock,
+  };
+})();
