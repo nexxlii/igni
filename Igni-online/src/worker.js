@@ -4,10 +4,10 @@ import * as names from './names.js';
 import * as checks from './checks.js';
 import * as tasks from './ai-tasks.js';
 import * as game from './game.js';
-const { usernameProblem, nicknameProblem, cleanNickname } = names;
+const { usernameProblem, nicknameProblem, cleanNickname, messageProblem } = names;
 const { checkItem, checkTask, checkNotebook, checkPage, checkGrade, notesText, enoughNotes, quizPrompt, readQuiz, checkAnswer, gradePrompt, readGrade } = checks;
 const { aiTask, gradesFor } = tasks;
-const { newProfile, track, view, checkStyle, cleanProfile, goodDay, grantAll } = game;
+const { newProfile, track, view, achievementsFor, checkStyle, cleanProfile, goodDay, grantAll } = game;
 // The one account that can see every user and ban/remove people. Change this to make a different username the admin.
 const ADMIN = 'test5';
 const GRANT_VERSION = 3; // bump whenever cosmetics or achievements are added, so the admin re-grants
@@ -48,6 +48,7 @@ const setUp = (db) => (ready ||= db.batch([
   `CREATE TABLE IF NOT EXISTS hits (key TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS friends (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, friend_id))`,
   `CREATE TABLE IF NOT EXISTS friend_requests (from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (from_id, to_id))`,
+  `CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   ...Object.keys(LISTS).flatMap((name) => [
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
@@ -236,7 +237,7 @@ const api = {
     const row = await v.one('SELECT password_hash FROM users WHERE id = ?', u.id);
     if (!isKey(key) || !matches(key, row.password_hash)) throw new Problem(401, 'That password isn’t right.', 'password');
     await v.db.batch([...Object.keys(LISTS), 'profiles', 'sessions'].map((t) => v.db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id))
-      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
+      .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM messages WHERE from_id = ? OR to_id = ?').bind(u.id, u.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(u.id)));
     return ok({}, v.cookie('', 0));
   },
 
@@ -245,6 +246,7 @@ const api = {
     if (isAdmin(u)) { const { p } = await v.profile(u); if (p.maxed !== GRANT_VERSION) await v.changeProfile(u, (pp) => { grantAll(pp); pp.maxed = GRANT_VERSION; }); } // admin always has everything; bump GRANT_VERSION when the catalogue grows
     return ok(view((await v.profile(u)).p, dayOf(v.url.searchParams.get('day')), true));
   },
+  'GET /api/achievements': async (v) => { const u = await v.mustBeIn(); return ok({ achievements: achievementsFor((await v.profile(u)).p) }); },
   'GET /api/leaderboard': async (v) => {
     const u = await v.who();
     const day = dayOf(null);
@@ -398,6 +400,27 @@ const api = {
     if (row) { try { s = view(JSON.parse(row.item), dayOf(null), true); } catch { /* keep defaults */ } }
     const books = (await v.one('SELECT count(*) AS n FROM notebooks WHERE user_id = ?', other.id)).n;
     return ok({ name: other.nickname || other.username, username: other.username, embers: s.embers, mins: s.mins, level: s.level, avatar: s.avatar, featured: s.featured, notebooks: books, style: s.style });
+  },
+
+  // ---- Teams: chat with friends you've added (moderated) ----
+  'GET /api/teams': async (v) => {
+    const u = await v.mustBeIn();
+    const other = await v.one('SELECT id, nickname, username FROM users WHERE username = ?', (v.url.searchParams.get('with') || '').trim());
+    if (!other) throw new Problem(404, 'No such player.');
+    if (!(await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id))) throw new Problem(403, 'You can only chat with friends.');
+    const rows = await v.all('SELECT from_id, body, created_at FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) ORDER BY id DESC LIMIT 80', u.id, other.id);
+    return ok({ name: other.nickname || other.username, username: other.username, messages: rows.reverse().map((r) => ({ mine: r.from_id === u.id, body: r.body, at: r.created_at })) });
+  },
+  'POST /api/teams/send': async (v) => {
+    const u = await v.mustBeIn(), { to, text } = await readJson(v.req);
+    const problem = messageProblem(text);
+    if (problem) throw new Problem(400, problem, 'message');
+    const other = await v.one('SELECT id FROM users WHERE username = ?', (to || '').trim());
+    if (!other) throw new Problem(404, 'No such player.');
+    if (!(await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id))) throw new Problem(403, 'You can only chat with friends.');
+    await v.limit(`chat:${v.ip}`, 150, MIN15, 'You’re sending messages too fast. Take a breather.');
+    await v.run('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)', u.id, other.id, text.trim(), Date.now());
+    return ok({ sent: true });
   },
 
   'POST /api/quiz': async (v) => {

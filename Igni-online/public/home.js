@@ -1,5 +1,7 @@
 const nick = $('nick'), nickForm = nick.querySelector('form'), nickInput = nickForm.elements.nickname, nameSpot = $('name'), buddy = $('buddy');
-let username = '', profile = null, style = null;
+let username = '', profile = null, style = null, achvData = null;
+// The full achievement list is fetched only when needed (tab, account, earned pop-up), not on every load — keeps loading fast.
+async function ensureAchv() { if (!achvData) { try { achvData = (await ask('/api/achievements')).achievements || []; } catch { achvData = []; } } return achvData; }
 
 async function openHome() {
   const me = await (await fetch('/api/me')).json();
@@ -59,9 +61,10 @@ buddy.addEventListener('pointerenter', wave);
 const WORDS = ['Boo!', 'Yay!', 'Hehe', 'Whee!', 'Hop!', 'Hi!'];
 let hops = 0;
 setInterval(() => { if (hops) track('poke', hops); hops = 0; }, 4000);
-buddy.addEventListener('pointerenter', () => { $('hi').textContent = WORDS[hops++ % WORDS.length]; });
-buddy.addEventListener('click', () => openSheet('customize')); // the ghost itself is the way into customize
-buddy.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet('customize'); } });
+buddy.addEventListener('pointerenter', () => { $('hi').textContent = 'Hi!'; });
+const hop = () => { $('hi').textContent = WORDS[hops++ % WORDS.length]; wave(); tween(buddy, [{ transform: 'none' }, { transform: 'translateY(-26px)' }, { transform: 'none' }], 420, 'ease-in-out'); };
+buddy.addEventListener('click', hop); // clicking the ghost makes it hop + say hi
+buddy.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hop(); } });
 
 // ---- Looks and sound ----
 const ON_GHOST = ['hat', 'face', 'neck', 'hand', 'aura'], IN_CAMP = ['pet', 'decor', 'sky', 'flame'], SLOTS = [...ON_GHOST, ...IN_CAMP, 'theme'];
@@ -121,7 +124,7 @@ $('logout').addEventListener('click', async () => {
 
 // ---- Missions, achievements and customizing slide in from the side ----
 async function loadProfile() {
-  profile = await ask(`/api/profile?day=${iso(new Date())}`);
+  profile = await ask(`/api/profile?day=${iso(new Date())}`); achvData = null;
   if (!styleTimer) style = profile.style;
   wear();
   if (style.sound) camp.start();
@@ -138,7 +141,7 @@ function goal(g, stamp) {
   return li;
 }
 function fill() {
-  const done = profile.missions.filter((m) => m.done).length, got = profile.achievements.filter((a) => a.done).length;
+  const done = profile.missions.filter((m) => m.done).length, got = profile.achv.earned;
   $('mission-count').hidden = false;
   $('mission-count').textContent = `${done}/3`;
   $('m-embers').textContent = $('a-embers').textContent = profile.embers;
@@ -148,7 +151,7 @@ function fill() {
   $('streak-btn').classList.toggle('lit', profile.lit);
   $('streak-btn').setAttribute('aria-label', `Streak: ${days}${profile.lit ? '' : '. Study today to keep it going'}`);
   $('streak-btn').title = profile.lit ? `${days}. Done for today!` : profile.streak ? 'Study today to keep your streak' : 'Study today to start a streak';
-  $('a-count').textContent = `${got} of ${profile.achievements.length} earned`;
+  $('a-count').textContent = `${got} of ${profile.achv.total} earned`;
   const withGo = (m) => {
     const li = goal(m, 'done');
     if (!m.done) { const b = el('button', 'go-there', 'Go'); b.setAttribute('aria-label', `Go: ${m.text}`); b.addEventListener('click', () => goFor(m.event, b)); li.append(b); }
@@ -162,7 +165,7 @@ function fill() {
   setAvatar($('acct-av'), profile.avatar || 0);
   $('acct-name').textContent = nameSpot.textContent || username;
   $('a-next').textContent = `Level ${profile.level}. ${profile.next} more embers to level ${profile.level + 1}.`;
-  drawAchievements();
+  if (achvData) drawAchievements(); // only redraw if the list is already loaded; the tab loads it on open
 }
 // A mission's "Go" button brings you to the right place
 async function goFor(event, b) {
@@ -173,20 +176,40 @@ async function goFor(event, b) {
   leaveHome(dock, event === 'look' ? '/timetable' : ['tick', 'plan', 'ontime', 'homework'].includes(event) ? '/planner' : '/notebooks');
 }
 let group = 'Almost there';
+let stars = null;
+const loadStars = () => { if (!stars) { try { stars = new Set(JSON.parse(localStorage.getItem('igni-stars') || '[]')); } catch { stars = new Set(); } } return stars; };
+const saveStars = () => { try { localStorage.setItem('igni-stars', JSON.stringify([...stars])); } catch { /* ignore */ } };
+function achRow(a, st) {
+  const li = goal(a, 'earned');
+  const star = el('button', `star${st.has(a.id) ? ' on' : ''}`); star.textContent = st.has(a.id) ? '★' : '☆';
+  star.setAttribute('aria-label', st.has(a.id) ? `Remove ${a.title} from targets` : `Star ${a.title} as a target`);
+  star.addEventListener('click', (e) => { e.stopPropagation(); if (st.has(a.id)) st.delete(a.id); else st.add(a.id); saveStars(); drawAchievements(); });
+  li.append(star);
+  return li;
+}
 function drawAchievements() {
-  const all = profile.achievements, near = (a) => a.n / a.goal;
-  const names = ['Almost there', 'Earned', ...new Set(all.map((a) => a.group))];
+  const all = achvData || [], near = (a) => a.n / a.goal, st = loadStars();
+  const q = ($('a-search').value || '').trim().toLowerCase();
+  const alpha = (a, b) => (a.title || '').localeCompare(b.title || '');
+  const names = ['★ Targets', 'Almost there', 'Earned', ...[...new Set(all.map((a) => a.group))].sort((a, b) => a.localeCompare(b))];
   $('a-tabs').replaceChildren(...names.map((name) => {
     const b = el('button', '', name);
     b.setAttribute('aria-pressed', name === group);
-    b.addEventListener('click', () => { group = name; drawAchievements(); $('a-tabs').querySelector('[aria-pressed="true"]').scrollIntoView({ block: 'nearest', inline: 'center' }); });
+    b.addEventListener('click', () => { group = name; $('a-search').value = ''; drawAchievements(); $('a-tabs').querySelector('[aria-pressed="true"]').scrollIntoView({ block: 'nearest', inline: 'center' }); });
     return b;
   }));
-  const list = group === 'Almost there' ? all.filter((a) => !a.done).sort((a, b) => near(b) - near(a) || a.goal - b.goal).slice(0, 20) : group === 'Earned' ? all.filter((a) => a.done).reverse() : all.filter((a) => a.group === group);
+  let list, label = group;
+  if (q) { list = all.filter((a) => (a.title || '').toLowerCase().includes(q) || (a.text || '').toLowerCase().includes(q)).sort(alpha); label = 'Search'; }
+  else if (group === '★ Targets') list = all.filter((a) => st.has(a.id)).sort(alpha);
+  else if (group === 'Almost there') list = all.filter((a) => !a.done).sort((a, b) => near(b) - near(a) || a.goal - b.goal).slice(0, 20);
+  else if (group === 'Earned') list = all.filter((a) => a.done).sort(alpha);
+  else list = all.filter((a) => a.group === group).sort(alpha);
   const head = el('li', 'goal-head');
-  head.append(el('b', '', group), el('span', '', group === 'Almost there' ? 'Your next 20' : `${list.filter((a) => a.done).length} of ${group === 'Earned' ? all.length : list.length}`));
-  $('a-list').replaceChildren(head, ...(list.length ? list.map((a) => goal(a, 'earned')) : [el('li', '', 'Nothing yet. Your first one is close!')]));
+  head.append(el('b', '', label), el('span', '', group === 'Almost there' && !q ? 'Your next 20' : `${list.filter((a) => a.done).length} of ${list.length}`));
+  const empty = group === '★ Targets' && !q ? 'Star an achievement (☆) to add it here as a target.' : q ? 'No matches.' : 'Nothing yet. Your first one is close!';
+  $('a-list').replaceChildren(head, ...(list.length ? list.map((a) => achRow(a, st)) : [el('li', '', empty)]));
 }
+$('a-search').addEventListener('input', () => { if (achvData) drawAchievements(); });
 let styled = false, tab = 'blob', trial = null; // trial: something locked you're only trying on
 const firstStyle = () => { if (!styled) { styled = true; track('style'); } };
 function mirror() {
@@ -242,6 +265,8 @@ async function openSheet(id) {
   if (id === 'focus') { setupFocus(); slideOpen($('focus')); loadFocusSubs().then(() => { if ($('focus').open && !focus.running()) setupFocus(); }); return; }
   if (id === 'board') { boardRows = null; $('board-note').textContent = ''; loadBoard(); return slideOpen($('board')); }
   if (id === 'friends') { openFriends(); return slideOpen($('friends')); }
+  if (id === 'teams') { openTeams(); return slideOpen($('teams')); }
+  if (id === 'achievements') { await ensureAchv(); $('a-search').value = ''; drawAchievements(); return slideOpen($('achievements')); }
   if (id === 'qna') return slideOpen($('qna'));
   if (id === 'account') { loadAccount(); return slideOpen($('account')); }
   if (id === 'admin') { adminUsers = null; $('admin-search').value = ''; loadAdmin(); return slideOpen($('admin')); }
@@ -251,7 +276,7 @@ async function openSheet(id) {
 }
 // ---- Sidebar tabs: one is active at a time; the ghost (home) is active whenever no panel is open ----
 const ghostTab = document.querySelector('[data-home]');
-const setActive = (btn) => document.querySelectorAll('.dock-list .side-item').forEach((b) => b.classList.toggle('active', b === btn));
+const setActive = (btn) => document.querySelectorAll('.dock-list .side-item, .dock-list .camp-btn').forEach((b) => b.classList.toggle('active', b === btn));
 document.querySelectorAll('[data-sheet]').forEach((b) => b.addEventListener('click', () => { setActive(b); openSheet(b.dataset.sheet); }));
 document.querySelectorAll('[data-open], [data-study]').forEach((b) => b.addEventListener('click', () => setActive(b)));
 $('helper-btn').addEventListener('click', () => { setActive($('helper-btn')); helper.open(); });
@@ -267,8 +292,9 @@ $('camp-customize').addEventListener('click', () => openSheet('customize')); // 
 async function openEarned(kind, title) {
   await openSheet(kind === 'missions' ? 'missions' : 'achievements');
   if (kind !== 'missions' && title) { // jump to the group it's in, then flash the row
-    const got = profile.achievements.find((a) => (a.title || a.text) === title);
-    if (got) { group = profile.achievements.some((a) => a.group === got.group && a.done) ? got.group : 'Earned'; drawAchievements(); }
+    await ensureAchv();
+    const got = achvData.find((a) => (a.title || a.text) === title);
+    if (got) { group = achvData.some((a) => a.group === got.group && a.done) ? got.group : 'Earned'; drawAchievements(); }
     requestAnimationFrame(() => {
       const row = [...$('a-list').children].find((li) => li.dataset && li.dataset.title === title);
       if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1600); }
@@ -390,10 +416,11 @@ async function loadAccount() {
   const feat = profile.featured;
   $('prof-feat').hidden = !feat;
   if (feat) $('prof-feat').textContent = `🏆 ${feat.title}`;
-  const got = profile.achievements.filter((a) => a.done).length;
+  await ensureAchv();
+  const got = profile.achv.earned;
   let nb = '—';
   try { nb = (await ask('/api/notebooks')).items.length; } catch { /* leave as — */ }
-  const tiles = [['Embers', profile.embers.toLocaleString('en-GB')], ['Time studied', studied(profile.mins)], ['Level', profile.level], ['Streak', `${profile.streak}d`], ['Notebooks', nb], ['Achievements', `${got}/${profile.achievements.length}`]];
+  const tiles = [['Embers', profile.embers.toLocaleString('en-GB')], ['Time studied', studied(profile.mins)], ['Level', profile.level], ['Streak', `${profile.streak}d`], ['Notebooks', nb], ['Achievements', `${got}/${profile.achv.total}`]];
   $('stat-grid').replaceChildren(...tiles.map(([k, val]) => { const t = el('div', 'stat'); t.append(el('b', '', String(val)), el('span', '', k)); return t; }));
   // avatar picker
   $('avatar-pick').replaceChildren(...Array.from({ length: 25 }, (_, i) => {
@@ -406,7 +433,7 @@ async function loadAccount() {
     return b;
   }));
   // featured achievement picker
-  const earned = profile.achievements.filter((a) => a.done);
+  const earned = (achvData || []).filter((a) => a.done);
   $('feat-note').textContent = earned.length ? 'Pick one to show next to your name.' : 'Earn an achievement first, then you can show it off here.';
   const pickFeat = async (a) => {
     try { await ask('/api/featured', a ? { id: a.id, title: a.title } : {}); } catch (err) { return toast(errorText(err), async () => {}); }
@@ -430,7 +457,6 @@ async function openShowcase(username2) {
   try { d = await ask('/api/player', { username: username2 }); } catch (err) { $('show-stage').replaceChildren(el('p', 'board-load', errorText(err))); return; }
   $('show-t').textContent = d.name;
   const stage = el('div', 'show-inner');
-  if (d.style && d.style.theme) stage.dataset.theme = d.style.theme; // show their background too
   const ghost = el('div', 'show-ghost'); ghost.append(wispScene(d.style));
   const av = el('span', 'show-av'); setAvatar(av, d.avatar);
   const name = el('b', 'show-name', d.name);
@@ -452,26 +478,19 @@ const FLAMES = {
   copper: ['#b5502a', '#e8954f', '#ffe6c4', '#e68a44'], toxic: ['#5fae16', '#aef23a', '#eaffc4', '#9ae63f'],
   ultraviolet: ['#7a1fd4', '#b86cff', '#efe0ff', '#a85aff'],
 };
-// Build a mini campfire scene with this player's whole camp: wisp + cosmetics, their fire, pet and decorations.
+// Just this player's ghost, wearing their cosmetics (hat, face, neck, hand, aura). No scene, no fire.
 function wispScene(style) {
   const s = style || {};
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '78 46 504 264');
+  svg.setAttribute('viewBox', '116 54 168 212');
   svg.setAttribute('class', 'wisp-svg');
   svg.setAttribute('aria-hidden', 'true');
-  const [f1, f2, f3, gl] = FLAMES[s.flame] || FLAMES.orange;
-  svg.style.cssText = `--f1:${f1};--f2:${f2};--f3:${f3};--gl:${gl};--blob:${s.blob || '#ff9440'}`;
-  if (s.flame === 'rainbow') svg.classList.add('flame-rainbow');
-  svg.dataset.pet = s.pet || 'none';
-  svg.dataset.decor = s.decor || 'none';
-  const scene = document.querySelector('.camp');
-  scene.querySelectorAll('[class*="decor-"], .pets').forEach((g) => svg.append(g.cloneNode(true))); // only the saved one shows; CSS hides the rest
-  const flames = $('flames').cloneNode(true); flames.removeAttribute('id');
+  svg.style.cssText = `--blob:${s.blob || '#ff9440'}`;
   const wisp = $('buddy').cloneNode(true);
   ['id', 'tabindex', 'role', 'aria-label'].forEach((a) => wisp.removeAttribute(a));
   wisp.querySelectorAll('.hi, #hi').forEach((e) => e.remove()); // drop the "Hi!" speech bubble
   dress(wisp, { hat: s.hat || 'none', face: s.face || 'none', neck: s.neck || 'none', hand: s.hand || 'none', aura: s.aura || 'none' });
-  svg.append(flames, wisp);
+  svg.append(wisp);
   return svg;
 }
 // a simple ghost silhouette tinted to match their picture (kept as a fallback)
@@ -479,6 +498,57 @@ function ghostSVG(avatar) {
   const col = (AVATARS[((avatar | 0) % 25 + 25) % 25] || AVATARS[0]).bg;
   return `<svg viewBox="0 0 120 150" aria-hidden="true"><defs><radialGradient id="gh${avatar}" cx=".4" cy=".35"><stop offset="0" stop-color="${col[1]}"/><stop offset="1" stop-color="${col[0]}"/></radialGradient></defs><path d="M20 140V62a40 40 0 0 1 80 0v78l-13-10-13 10-14-10-13 10-14-10z" fill="url(#gh${avatar})" opacity=".92"/><circle cx="46" cy="60" r="6" fill="#2b1811"/><circle cx="74" cy="60" r="6" fill="#2b1811"/></svg>`;
 }
+
+// ---- Teams: moderated chat with friends you've added ----
+let teamsWith = null, teamsPoll = null;
+const teamsNote = (text, bad = false) => { const n = $('teams').querySelector('[data-for="message"]'); n.textContent = text || ''; n.classList.toggle('bad', !!bad); };
+async function openTeams() {
+  teamsWith = null; clearInterval(teamsPoll); teamsPoll = null;
+  $('teams-head').textContent = 'Pick a friend to start chatting.';
+  $('teams-log').replaceChildren(); $('teams-compose').hidden = true; teamsNote('');
+  $('teams-friends').replaceChildren(el('li', 'board-load', 'Loading…'));
+  let friends;
+  try { friends = (await ask('/api/friends')).friends || []; }
+  catch { return $('teams-friends').replaceChildren(el('li', 'board-load', 'Chat shows once this is online.')); }
+  if (!friends.length) return $('teams-friends').replaceChildren(el('li', 'board-load', 'Add a friend first, then you can chat here.'));
+  $('teams-friends').replaceChildren(...friends.map((fr) => {
+    const li = el('li', 'teams-friend'); li.tabIndex = 0; li.setAttribute('role', 'button');
+    const b = el('b', ''); b.append(dot(fr.online), document.createTextNode(fr.name)); li.append(b);
+    const go = () => { $('teams-friends').querySelectorAll('li').forEach((x) => x.classList.remove('on')); li.classList.add('on'); openChat(fr.username, fr.name); };
+    li.addEventListener('click', go);
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    return li;
+  }));
+}
+async function openChat(username2, name) {
+  teamsWith = username2;
+  $('teams-head').textContent = name; $('teams-compose').hidden = false; teamsNote('');
+  await loadChat();
+  clearInterval(teamsPoll);
+  teamsPoll = setInterval(() => { if ($('teams').open && teamsWith) loadChat(true); else { clearInterval(teamsPoll); teamsPoll = null; } }, 4000);
+  $('teams-input').focus();
+}
+async function loadChat(quiet) {
+  if (!teamsWith) return;
+  let data;
+  try { data = await ask(`/api/teams?with=${encodeURIComponent(teamsWith)}`); }
+  catch (err) { if (!quiet) $('teams-log').replaceChildren(el('p', 'board-load', errorText(err))); return; }
+  const log = $('teams-log'), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 70;
+  log.replaceChildren(...(data.messages.length
+    ? data.messages.map((m) => { const row = el('div', `chat-msg${m.mine ? ' mine' : ''}`); row.append(el('span', 'chat-bubble', m.body)); return row; })
+    : [el('p', 'board-load', 'No messages yet. Say hi!')]));
+  if (atBottom || !quiet) log.scrollTop = log.scrollHeight;
+}
+$('teams-compose').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('teams-input'), text = input.value.trim();
+  if (!text || !teamsWith) return;
+  teamsNote(''); const btn = $('teams-compose').querySelector('.go'); btn.disabled = true;
+  try { await ask('/api/teams/send', { to: teamsWith, text }); input.value = ''; await loadChat(); }
+  catch (err) { teamsNote(errorText(err), true); }
+  btn.disabled = false;
+});
+$('teams').addEventListener('close', () => { clearInterval(teamsPoll); teamsPoll = null; teamsWith = null; });
 
 // ---- Friends + requests + who's online ----
 let friendTab = 'friends';

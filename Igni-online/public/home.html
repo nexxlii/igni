@@ -71,7 +71,7 @@
       <g class="wear pet-fox"><g class="petmove"><path d="M16-8Q42-4 36-30Q26-22 18-18z" fill="#f08a3c" class="tail"/><path d="M36-30Q38-18 32-12Q30-22 36-30z" fill="#fff" /><ellipse cx="2" cy="-13" rx="18" ry="14" fill="#f08a3c" /><path d="M-26-40L-20-22Q-8-12 4-22L10-40L-1-34H-15z" fill="#f08a3c" /><path d="M-20-24Q-8-10 4-24Q-2-18-8-25Q-14-18-20-24z" fill="#fff" /><circle cx="-14" cy="-27" r="2.8" fill="#2b1811" /><circle cx="-13.1" cy="-28" r="0.9799999999999999" fill="#fff" /><circle cx="-2" cy="-27" r="2.8" fill="#2b1811" /><circle cx="-1.1" cy="-28" r="0.9799999999999999" fill="#fff" /><circle cx="-8" cy="-18" r="2.6" fill="#2b1811" /><ellipse cx="-6" cy="-1" rx="6" ry="3" fill="#4a2a1a" /><ellipse cx="8" cy="-1" rx="6" ry="3" fill="#4a2a1a" /></g></g>
       <g class="wear pet-dragon"><g class="petmove"><path d="M14-6Q40-2 40-20l6-6-12-2" fill="#5fb8a0" /><path d="M4-22Q22-54 34-40Q30-32 34-26Q22-28 12-16z" fill="#f2b04a" /><ellipse cx="2" cy="-14" rx="19" ry="15" fill="#5fb8a0" /><ellipse cx="-2" cy="-10" rx="11" ry="10" fill="#d5efcf" /><circle cx="-10" cy="-35" r="14" fill="#5fb8a0" /><path d="M-18-47l-3-11 10 5zM-4-47l4-11-10 4z" fill="#f2b04a" /><circle cx="-15" cy="-36" r="2.8" fill="#2b1811" /><circle cx="-14.1" cy="-37" r="0.9799999999999999" fill="#fff" /><circle cx="-4" cy="-36" r="2.8" fill="#2b1811" /><circle cx="-3.1" cy="-37" r="0.9799999999999999" fill="#fff" /><path d="M-14-28q4 4 9 0" fill="none" stroke="#2b1811" stroke-width="2.200"/><ellipse cx="-8" cy="-1" rx="7" ry="3.5" fill="#4a9c86" /><ellipse cx="10" cy="-1" rx="7" ry="3.5" fill="#4a9c86" /></g></g>
   </g>
-  <g class="buddy" id="buddy" tabindex="0" role="button" aria-label="Customize your ghost — rename it and spend embers">
+  <g class="buddy" id="buddy" tabindex="0" role="button" aria-label="Say hi to your ghost">
     <ellipse class="shadow" cx="196" cy="285" rx="52" ry="7"/>
     <g class="float">
       <ellipse class="haze" cx="200" cy="176" rx="118" ry="122" fill="url(#aura)"/>
@@ -170,12 +170,12 @@
     <button type="button" class="side-item" data-sheet="grades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6M3 20h18"/></svg><span>Grades</span></button>
     <button type="button" class="side-item" data-sheet="focus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM12 10v4l2.500 2M9 2h6"/></svg><span>Focus</span></button>
     <button type="button" class="side-item" id="helper-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6.500L20.500 12 14 14.500 12 21l-2-6.500L3.500 12 10 9.500z"/></svg><span>AI helper</span></button>
-    <div class="side-sep"></div>
+    <button type="button" class="camp-btn active" data-home aria-label="Camp — your campfire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10.5a7 7 0 0 1 14 0V20l-2.3-1.8-2.2 1.8-2.3-1.8-2.2 1.8L7.3 18.2zM9.5 10h.01M14.5 10h.01"/></svg></button>
     <button type="button" class="side-item" data-sheet="missions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16.500a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9zM12 12v.01"/></svg><span>Missions</span><em id="mission-count" hidden></em></button>
     <button type="button" class="side-item" data-sheet="achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.500 5M17 6h3c0 3-1 4.500-3.500 5M12 15v5M8 20h8"/></svg><span>Achievements</span></button>
     <button type="button" class="side-item" data-sheet="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3"/></svg><span>Leaderboard</span></button>
     <button type="button" class="side-item" data-sheet="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M17 11a3 3 0 0 0 0-6M19 20c0-3-1.5-4.8-4-5.3"/></svg><span>Friends</span><em class="badge" id="req-badge" hidden></em></button>
-    <button type="button" class="side-item ghost-item active" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10.5a7 7 0 0 1 14 0V20l-2.3-1.8-2.2 1.8-2.3-1.8-2.2 1.8L7.3 18.2zM9.5 10h.01M14.5 10h.01"/></svg><span>Camp</span></button>
+    <button type="button" class="side-item" data-sheet="teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10h8M8 14h5M21 12a8 8 0 0 1-8 8H7l-4 2 1.3-4A8 8 0 1 1 21 12z"/></svg><span>Teams</span></button>
     <button type="button" class="side-item" data-sheet="admin" id="admin-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></svg><span>Admin</span></button>
   </div>
   <div class="side-foot">
@@ -197,6 +197,7 @@
   <div class="sheet-top"><h2 id="achievements-t">Achievements</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <p class="embers"><b id="a-embers"></b> embers<span id="a-count"></span></p>
   <p class="hint" id="a-next"></p>
+  <input id="a-search" class="a-search" placeholder="Search achievements…" autocomplete="off" aria-label="Search achievements">
   <div class="tabs" id="a-tabs"></div>
   <ul class="goals" id="a-list"></ul>
 </dialog>
@@ -222,6 +223,22 @@
     <ul class="friends" id="req-in"></ul>
     <p class="req-h">Sent</p>
     <ul class="friends" id="req-out"></ul>
+  </div>
+</dialog>
+<dialog class="sheet" id="teams" aria-labelledby="teams-t">
+  <div class="sheet-top"><h2 id="teams-t">Teams</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="hint">Chat with friends you've added — plan a presentation, swap notes, help each other out. Keep it kind: swearing is blocked.</p>
+  <div class="teams">
+    <div class="teams-side"><p class="req-h">Friends</p><ul class="teams-friends" id="teams-friends"></ul></div>
+    <div class="teams-main">
+      <div class="teams-head" id="teams-head">Pick a friend to start chatting.</div>
+      <div class="teams-log" id="teams-log"></div>
+      <form class="teams-compose" id="teams-compose" hidden>
+        <input id="teams-input" maxlength="300" placeholder="Write a message…" autocomplete="off" aria-label="Message">
+        <button class="go" type="submit">Send</button>
+      </form>
+      <p class="note" data-for="message" aria-live="polite"></p>
+    </div>
   </div>
 </dialog>
 <dialog class="sheet" id="qna" aria-labelledby="qna-t">

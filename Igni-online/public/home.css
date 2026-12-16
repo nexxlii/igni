@@ -248,6 +248,12 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .side-item:hover { background: var(--field); } .side-item:hover > svg { transform: scale(1.12) rotate(-5deg); }
 .dock-list .side-item.active { background: color-mix(in srgb, var(--go) 15%, var(--field)); box-shadow: inset 3px 0 0 var(--go); }
 .dock-list .side-item.active > svg { color: var(--go); }
+/* The Camp button: a round centre-piece. Tapping it leaves whatever page you're on and shows the campfire. */
+.dock-list .camp-btn { align-self: center; flex: 0 0 auto; width: 4rem; height: 4rem; margin: .7rem 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--field); box-shadow: 0 0 0 2px var(--line); transition: transform .15s ease, background .2s ease; }
+.dock-list .camp-btn > svg { width: 2rem; height: 2rem; color: var(--go); }
+.dock-list .camp-btn.active { background: var(--go); box-shadow: 0 8px 22px color-mix(in srgb, var(--go) 45%, transparent); }
+.dock-list .camp-btn.active > svg { color: var(--on-go); }
+.dock-list .camp-btn:hover { transform: scale(1.07); }
 .side-item.ghost-item > svg { color: #ff9440; }
 .side-item em { margin-left: auto; padding: 0 .42rem; border-radius: 8px; background: var(--go); color: var(--on-go); font-style: normal; font-size: .78rem; font-weight: 800; }
 .side-sep { height: 1px; margin: .4rem .5rem; background: var(--line); }
@@ -285,6 +291,30 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .wisp-svg { overflow: visible; }
 .flame-rainbow .flames, .flame-rainbow .flicker, .flame-rainbow .sparks { animation: hue 7s infinite linear; }
 #a-list > li { content-visibility: auto; contain-intrinsic-size: auto 60px; } /* keeps a long achievement list fast to render */
+.a-search { width: 100%; margin: 0 0 .8rem; padding: .7rem 1rem; border-radius: 12px; background: var(--field); color: var(--text); border: 0; font: inherit; }
+.goals li { align-items: center; }
+.goals .star { flex: none; margin-left: .4rem; background: none; font-size: 1.25rem; line-height: 1; color: var(--soft); padding: .1rem .2rem; }
+.goals .star.on { color: #ffcf40; }
+.goals .star:hover { transform: scale(1.15); }
+/* Teams chat */
+.teams { display: grid; grid-template-columns: 13rem 1fr; gap: 1.2rem; min-height: 26rem; }
+.teams-side { border-right: 1px solid var(--line); padding-right: 1rem; }
+.teams-friends { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.teams-friend { padding: .5rem .6rem; border-radius: 10px; cursor: pointer; }
+.teams-friend:hover { background: var(--field); }
+.teams-friend.on { background: color-mix(in srgb, var(--go) 18%, var(--field)); }
+.teams-friend b { display: flex; align-items: center; gap: .45rem; font-weight: 600; }
+.teams-main { display: flex; flex-direction: column; min-height: 26rem; }
+.teams-head { font-weight: 700; font-size: 1.1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); margin-bottom: .6rem; }
+.teams-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; padding: .3rem 0; max-height: 52vh; }
+.chat-msg { display: flex; }
+.chat-msg.mine { justify-content: flex-end; }
+.chat-bubble { max-width: 76%; padding: .5rem .8rem; border-radius: 14px; background: var(--field); line-height: 1.35; overflow-wrap: anywhere; }
+.chat-msg.mine .chat-bubble { background: var(--go); color: var(--on-go); }
+.teams-compose { display: flex; gap: .5rem; margin-top: .6rem; }
+.teams-compose input { flex: 1; padding: .7rem 1rem; border-radius: 12px; background: var(--field); color: var(--text); border: 0; font: inherit; }
+.teams-compose .go { flex: none; padding: 0 1.3rem; }
+@media (max-width: 760px) { .teams { grid-template-columns: 1fr; } .teams-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 .6rem; } .teams-main, .teams { min-height: 0; } }
 .show-av { position: absolute; top: .8rem; right: .8rem; width: 2.8rem; height: 2.8rem; z-index: 2; border-radius: 50%; box-shadow: 0 2px 10px rgb(0 0 0 / .45); } .show-av svg { width: 100%; display: block; border-radius: 50%; }
 .show-name { display: block; position: relative; z-index: 2; color: #fff; font-size: 1.7rem; margin-top: .2rem; text-shadow: 0 2px 12px rgb(0 0 0 / .55); }
 .show-inner .prof-feat { position: relative; z-index: 2; margin-top: .4rem; }

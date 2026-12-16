@@ -1,16 +1,17 @@
 // The AI helper: a panel that slides in from the side, on the homepage and inside notebooks
-const aside = () => (matchMedia('(max-width: 760px)').matches ? 'translateY(100%)' : 'translateX(100%)');
 async function slideOpen(sheet) {
-  document.documentElement.classList.add('sheeting'); // closes the campfire scene + stops its animations while a panel is up
-  sheet.showModal();
+  // One page at a time: opening a tab closes the others. The profile view (#showcase) sits on top, so it keeps the page under it.
+  if (sheet.id !== 'showcase') document.querySelectorAll('dialog.sheet[open]').forEach((d) => { if (d !== sheet) d.close(); });
+  document.documentElement.classList.add('sheeting'); // closes the campfire scene + stops its animations while a page is open
+  sheet.show(); // non-modal, so the sidebar stays usable — it reads as a page, not a popup
   sheet.scrollTop = 0;
-  try { woosh(); } catch { /* no sound yet */ } // airy sweep as the panel slides in
-  await tween(sheet, [{ transform: aside() }, { transform: 'none' }], 420, 'cubic-bezier(.2, 1, .3, 1)');
+  try { woosh(); } catch { /* no sound yet */ }
+  await tween(sheet, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 220, 'cubic-bezier(.2, 1, .3, 1)');
 }
 async function shut(sheet) {
-  await tween(sheet, [{ transform: 'none' }, { transform: aside() }], 220, 'ease-in');
+  await tween(sheet, [{ opacity: 1 }, { opacity: 0 }], 130, 'ease-in');
   sheet.close();
-  if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('sheeting'); // last panel closed — bring the scene back
+  if (!document.querySelector('dialog.sheet[open]')) document.documentElement.classList.remove('sheeting'); // back to the campfire
 }
 document.querySelectorAll('.sheet').forEach((s) => {
   s.addEventListener('cancel', (e) => { e.preventDefault(); shut(s); });

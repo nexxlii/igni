@@ -112,7 +112,7 @@ function track(p, counts, day, ai, quiz) {
 const levelAt = (embers) => Math.floor((1 + Math.sqrt(1 + (4 * embers) / 12.5)) / 2);
 // Give one account the lot: enough embers for every cosmetic, and every achievement marked earned. Used for the admin account.
 const grantAll = (p) => {
-  p.embers = Math.max(p.embers || 0, 15000); // past the priciest cosmetic and the biggest ember goal
+  p.embers = Math.max(p.embers || 0, ACHIEVEMENTS.reduce((s, a) => s + (a.embers || 0), 0)); // every ember there is to earn → top level + every cosmetic
   p.got = p.got || {};
   for (const a of ACHIEVEMENTS) { p.got[a.id] = true; if (a.event) p.stats[a.event] = Math.max(p.stats[a.event] || 0, a.goal); }
   p.stats.embers = p.embers;
@@ -127,9 +127,11 @@ const view = (p, day, ai) => {
   return { style: styleOf(p), embers: p.embers, level, mins: p.stats.minutes || 0, avatar: p.avatar || 0, featured: p.featured || null, next: embersFor(level + 1) - p.embers, part: (p.embers - embersFor(level)) / (embersFor(level + 1) - embersFor(level)),
     weekly: { text: w.text, event: w.event, goal: w.goal, n: Math.min(w.goal, week.counts[w.event] || 0), done: week.done, embers: WEEKLY_EMBERS }, lit: p.last === day, streak: p.last === day || p.last === dayBefore(day) ? p.streak : 0,
     missions: missionsFor(day, ai).map((m) => ({ text: m.text, event: m.event, goal: m.goal, n: Math.min(m.goal, t.counts[m.event] || 0), done: t.done.includes(m.text), embers: MISSION_EMBERS })),
-    achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, group: a.group, title: a.title, text: a.text, goal: a.goal, embers: a.embers, done: !!p.got[a.id], n: Math.min(a.goal, p.stats[a.event] || 0) })),
+    achv: { earned: ACHIEVEMENTS.reduce((s, a) => s + (p.got[a.id] ? 1 : 0), 0), total: ACHIEVEMENTS.length },
     items: ITEMS };
 };
+// The full achievement list for this player — fetched only when they open the Achievements tab, so it isn't in every load.
+const achievementsFor = (p) => ACHIEVEMENTS.map((a) => ({ id: a.id, group: a.group, title: a.title, text: a.text, goal: a.goal, embers: a.embers, done: !!p.got[a.id], n: Math.min(a.goal, p.stats[a.event] || 0) }));
 function checkStyle(s, p) {
   const old = styleOf(p), volume = (v, o) => (Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : o);
   const worn = Object.fromEntries(Object.entries(ITEMS).map(([slot, list]) => [slot, list.some((i) => i.id === s?.[slot] && i.need <= p.embers) ? s[slot] : old[slot]]));
@@ -151,4 +153,4 @@ function cleanProfile(p) {
 }
 // The visitor's own date, as long as it's a date that exists somewhere on Earth right now
 const goodDay = (day) => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && Math.abs(Date.parse(`${day}T12:00:00Z`) - Date.now()) < 40 * 3600 * 1000;
-export { ITEMS, newProfile, track, view, checkStyle, cleanProfile, goodDay, isHex, grantAll };
+export { ITEMS, newProfile, track, view, achievementsFor, checkStyle, cleanProfile, goodDay, isHex, grantAll };

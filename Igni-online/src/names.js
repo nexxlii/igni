@@ -1522,9 +1522,16 @@ function nicknameProblem(n) {
   if (!/^[\p{Script=Latin}0-9 '’._-]{1,20}$/u.test(n) || !/\p{L}/u.test(n)) return "Use 1 to 20 letters, numbers or spaces.";
   return isWeird(n) ? NOT_ALLOWED : null;
 }
+function messageProblem(t) {
+  if (typeof t !== "string" || !t.trim()) return "Write something first.";
+  if (t.length > 300) return "That message is too long.";
+  if (t.split(/\s+/).some((w) => w && isWeird(w))) return "Please keep it kind — no swearing or nasty names.";
+  return null;
+}
 export {
   cleanNickname,
   isWeird,
+  messageProblem,
   nicknameProblem,
   usernameProblem
 };

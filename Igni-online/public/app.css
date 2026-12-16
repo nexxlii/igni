@@ -96,8 +96,10 @@ select, .form-pop textarea { width: 100%; height: 3.1rem; padding: 0 .85rem; bor
 .form-foot .delete { color: var(--bad); }
 
 /* ---- Panels that slide in from the side ---- */
-.sheet { position: fixed; inset: 0 0 0 auto; margin: 0 0 0 auto; width: min(25rem, 100vw); max-width: none !important; height: 100dvh; max-height: none; padding: 1.25rem 1.4rem 2rem; border: 0; border-radius: 26px 0 0 26px; background: var(--panel); color: var(--text); overflow: auto; scrollbar-color: var(--field) transparent; }
-.sheet::backdrop { background: rgb(0 0 0 / .25); }
+/* Each tab is its own full page filling the area beside the sidebar — not a floating popup. */
+.sheet { position: fixed; inset: 0 0 0 15rem; margin: 0; width: auto; max-width: none !important; height: 100dvh; max-height: none; padding: 2.1rem clamp(1.4rem, calc(50% - 22rem), 12rem) 3.5rem; border: 0; border-radius: 0; background: var(--panel); color: var(--text); overflow: auto; z-index: 4; scrollbar-color: var(--field) transparent; }
+.sheet::backdrop { background: none; }
+.sheet#showcase { inset: 0; z-index: 6; padding: 2.1rem clamp(1.4rem, calc(50% - 20rem), 12rem) 3.5rem; } /* profile view sits on top, with a back button */
 .sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; }
 .sheet-top svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; }
 .sheet h2 { font-size: 1.6rem; font-weight: 700; line-height: 1.2; } .sheet h3 { margin: 1.3rem 0 .55rem; font-size: 1.0625rem; font-weight: 600; }
@@ -304,7 +306,8 @@ input.nb-title:focus-visible, .nb-body:focus-visible { outline: 0; }
   .nb-pages button { width: auto; max-width: 11rem; } .nb-pages .nb-new { flex: none; }
   .app-top #nb-name { order: 6; flex: 1 1 100%; font-size: 1.35rem; text-align: center; }
   .nb-paper { flex: 1; } input.nb-title { font-size: 1.5rem; }
-  .sheet { inset: auto 0 0; width: 100vw; height: auto; max-height: 88dvh; border-radius: 26px 26px 0 0; }
+  .sheet { inset: 0 0 4.6rem 0; width: auto; height: auto; max-height: none; border-radius: 0; padding: 1.2rem 1.1rem 2rem; }
+  .sheet#showcase { inset: 0; padding: 1.2rem 1.1rem 2rem; }
   .flashcard { width: 100%; }
   #nb-quiz { padding: 0 .9rem 0 .7rem; }
 }
