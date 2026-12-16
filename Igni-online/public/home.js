@@ -261,6 +261,7 @@ ghostTab.addEventListener('click', () => { document.querySelectorAll('dialog.she
 document.querySelectorAll('dialog.sheet').forEach((s) => s.addEventListener('close', () => { if (!document.querySelector('dialog[open]')) setActive(ghostTab); }));
 // Rest the scene's animations while the window/tab is in the background
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('scene-rest', document.hidden));
+$('camp-customize').addEventListener('click', () => openSheet('customize')); // top-right button to customize the camp
 
 // Tapping a "you earned this!" pop-up opens the right sheet and points out the one you got.
 async function openEarned(kind, title) {
@@ -429,6 +430,7 @@ async function openShowcase(username2) {
   try { d = await ask('/api/player', { username: username2 }); } catch (err) { $('show-stage').replaceChildren(el('p', 'board-load', errorText(err))); return; }
   $('show-t').textContent = d.name;
   const stage = el('div', 'show-inner');
+  if (d.style && d.style.theme) stage.dataset.theme = d.style.theme; // show their background too
   const ghost = el('div', 'show-ghost'); ghost.append(wispScene(d.style));
   const av = el('span', 'show-av'); setAvatar(av, d.avatar);
   const name = el('b', 'show-name', d.name);
@@ -445,17 +447,25 @@ const FLAMES = {
   violet: ['#8350dc', '#bb92ff', '#f5ecff', '#b088ff'], red: ['#d42f2f', '#ff7a5c', '#ffe0cf', '#ff6a4a'],
   white: ['#cfd8ea', '#f0f4ff', '#ffffff', '#e6eeff'], gold: ['#e0a010', '#ffdc4d', '#fffbd9', '#ffd24d'],
   shadow: ['#1d1630', '#4b3685', '#b59cff', '#7a5ad0'], rainbow: ['#ff7f2e', '#ffb545', '#fff0b4', '#ffa04a'],
+  teal: ['#0fae9e', '#5fe6d4', '#dffff9', '#49e0cf'], magenta: ['#d4299a', '#ff78c8', '#ffe4f6', '#ff6fc0'],
+  lime: ['#7ab800', '#c2f04a', '#f4ffd6', '#b6ef3f'], ice: ['#3aa6d8', '#8fe0ff', '#eafbff', '#7fd8ff'],
+  copper: ['#b5502a', '#e8954f', '#ffe6c4', '#e68a44'], toxic: ['#5fae16', '#aef23a', '#eaffc4', '#9ae63f'],
+  ultraviolet: ['#7a1fd4', '#b86cff', '#efe0ff', '#a85aff'],
 };
-// Build a mini campfire scene with this player's actual wisp (hat, face, aura…) and flame colour.
+// Build a mini campfire scene with this player's whole camp: wisp + cosmetics, their fire, pet and decorations.
 function wispScene(style) {
   const s = style || {};
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '150 40 340 260');
+  svg.setAttribute('viewBox', '78 46 504 264');
   svg.setAttribute('class', 'wisp-svg');
   svg.setAttribute('aria-hidden', 'true');
   const [f1, f2, f3, gl] = FLAMES[s.flame] || FLAMES.orange;
   svg.style.cssText = `--f1:${f1};--f2:${f2};--f3:${f3};--gl:${gl};--blob:${s.blob || '#ff9440'}`;
   if (s.flame === 'rainbow') svg.classList.add('flame-rainbow');
+  svg.dataset.pet = s.pet || 'none';
+  svg.dataset.decor = s.decor || 'none';
+  const scene = document.querySelector('.camp');
+  scene.querySelectorAll('[class*="decor-"], .pets').forEach((g) => svg.append(g.cloneNode(true))); // only the saved one shows; CSS hides the rest
   const flames = $('flames').cloneNode(true); flames.removeAttribute('id');
   const wisp = $('buddy').cloneNode(true);
   ['id', 'tabindex', 'role', 'aria-label'].forEach((a) => wisp.removeAttribute(a));

@@ -10,6 +10,7 @@ const { aiTask, gradesFor } = tasks;
 const { newProfile, track, view, checkStyle, cleanProfile, goodDay, grantAll } = game;
 // The one account that can see every user and ban/remove people. Change this to make a different username the admin.
 const ADMIN = 'test5';
+const GRANT_VERSION = 3; // bump whenever cosmetics or achievements are added, so the admin re-grants
 const isAdmin = (u) => !!u && u.username.toLowerCase() === ADMIN;
 
 const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000, MIN = 60 * 1000, ONLINE_MS = 90 * 1000;
@@ -241,7 +242,7 @@ const api = {
 
   'GET /api/profile': async (v) => {
     const u = await v.mustBeIn();
-    if (isAdmin(u)) { const { p } = await v.profile(u); if (!p.maxed) await v.changeProfile(u, (pp) => { grantAll(pp); pp.maxed = true; }); } // admin starts with everything
+    if (isAdmin(u)) { const { p } = await v.profile(u); if (p.maxed !== GRANT_VERSION) await v.changeProfile(u, (pp) => { grantAll(pp); pp.maxed = GRANT_VERSION; }); } // admin always has everything; bump GRANT_VERSION when the catalogue grows
     return ok(view((await v.profile(u)).p, dayOf(v.url.searchParams.get('day')), true));
   },
   'GET /api/leaderboard': async (v) => {
