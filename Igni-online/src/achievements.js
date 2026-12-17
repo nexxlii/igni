@@ -68,6 +68,8 @@ const PRIZES = [5, 10, 15, 25, 35, 50, 70, 90, 110, 130, 150, 175, 200, 225, 250
 const prize = (i) => PRIZES[i] ?? Math.min(900, 300 + (i - 15) * 40); // bigger tiers are worth more embers
 // Higher "prestige" tiers so there's always something more to chase. Names from a fiery/cosmic pool.
 const EPIC = ['Spark', 'Ember', 'Cinder', 'Kindle', 'Glow', 'Flicker', 'Blaze', 'Flare', 'Torch', 'Beacon', 'Bonfire', 'Wildfire', 'Inferno', 'Firestorm', 'Phoenix', 'Sunfire', 'Starfire', 'Emberfall', 'Ashfall', 'Scorch', 'Comet', 'Meteor', 'Nova', 'Supernova', 'Pulsar', 'Quasar', 'Nebula', 'Galaxy', 'Cosmos', 'Starfall', 'Zenith', 'Apex', 'Summit', 'Pinnacle', 'Crest', 'Vanguard', 'Titan', 'Colossus', 'Juggernaut', 'Paragon', 'Virtuoso', 'Maestro', 'Luminary', 'Oracle', 'Sage', 'Mythic', 'Legendary', 'Eternal', 'Infinite', 'Ascendant', 'Boundless', 'Celestial', 'Astral', 'Radiant', 'Halcyon', 'Everlasting', 'Immortal', 'Transcendent', 'Ultimate', 'Omega', 'Apotheosis', 'Worldflame', 'Godspark', 'Cosmic'];
+// A themed noun per family, so prestige names become unique (e.g. "Phoenix Scribe" vs "Phoenix Quizzer")
+const NOUN = { wave: 'Companion', poke: 'Bouncer', style: 'Stylist', theme: 'Voyager', owned: 'Collector', embers: 'Flamekeeper', got: 'Champion', streak: 'Streak', days: 'Regular', minutes: 'Hourkeeper', focus: 'Focus', focustime: 'Deepwork', focuslong: 'Longhauler', night: 'Owl', early: 'Lark', weekend: 'Weekender', missions: 'Agent', three: 'Sweeper', weekly: 'Weekly', class: 'Scheduler', look: 'Navigator', plan: 'Planner', tick: 'Finisher', ontime: 'Timekeeper', homework: 'Homework', important: 'Priority', testplan: 'Scout', letters: 'Scribe', words: 'Author', longpage: 'Diver', page: 'Pagesmith', book: 'Shelf', cover: 'Designer', quiz: 'Quizzer', right: 'Mind', points: 'Scorer', perfect: 'Perfectionist', gap: 'Filler', write5: 'Wordsmith', hardquiz: 'Climber', expert: 'Bossbane', ask: 'Seeker', chat: 'Talker', summary: 'Summarist', explain: 'Learner', addtip: 'Grower', check: 'Editor', read: 'Listener', cards: 'Cardsmith', flip: 'Flipper', study: 'Strategist', grade: 'Keeper', topgrade: 'Star', fullgrade: 'Ace' };
 const NO_EXTRA = new Set(['owned']); // capped by how many cosmetics exist — don't invent impossible goals
 const nice = (x) => { const p = 10 ** Math.max(0, String(Math.round(x)).length - 2); return Math.round(x / p) * p; };
 let seed = 0;
@@ -76,8 +78,11 @@ const extend = (list, event, add) => { // append `add` more tiers with growing g
   if (NO_EXTRA.has(event)) return out;
   const off = (seed += 17);
   let goal = out.length ? out[out.length - 1][0] : 1;
-  for (let k = 0; k < add; k++) { goal = Math.max(goal + 1, nice(goal * 1.35)); out.push([goal, EPIC[(off + k) % EPIC.length]]); }
+  for (let k = 0; k < add; k++) { goal = Math.max(goal + 1, nice(goal * 1.35)); out.push([goal, `${EPIC[(off + k) % EPIC.length]} ${NOUN[event] || 'Master'}`]); }
   return out;
 };
 const ACHIEVEMENTS = FAMILIES.flatMap(([group, event, text, list]) => extend(list, event, 11).map(([goal, title, id], i) => ({ id: id || `${event}-${goal}`, title, text: text(goal).replace(/\d{4,}/g, (n) => n.replace(/\B(?=(\d{3})+$)/g, ',')), event, goal, embers: prize(i), group })));
+// Guarantee every achievement has a distinct name: any remaining repeat (from the base tiers) gets a numeral.
+const ROMAN = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+{ const seen = new Map(); for (const a of ACHIEVEMENTS) { const n = (seen.get(a.title) || 0) + 1; seen.set(a.title, n); if (n > 1) a.title = `${a.title} ${ROMAN[n - 1] || n}`; } }
 export { ACHIEVEMENTS };

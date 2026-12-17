@@ -354,6 +354,19 @@ const api = {
       .concat(v.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(row.id, row.id), v.db.prepare('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?').bind(row.id, row.id), v.db.prepare('DELETE FROM users WHERE id = ?').bind(row.id)));
     return ok({});
   },
+  'GET /api/admin/feedback': async (v) => {
+    await v.mustBeAdmin();
+    const rows = await v.all("SELECT f.kind, f.idx, f.stars, f.body, f.at, u.username, u.nickname FROM feedback f JOIN users u ON u.id = f.user_id WHERE f.kind = 'review' OR (f.body IS NOT NULL AND f.body != '') ORDER BY f.at DESC LIMIT 500");
+    return ok({ items: rows.map((r) => ({ kind: r.kind, idx: r.idx, stars: r.stars, body: r.body || '', at: r.at, name: r.nickname || r.username, username: r.username })) });
+  },
+  'POST /api/admin/feedback/delete': async (v) => {
+    await v.mustBeAdmin();
+    const { username, kind, idx } = await readJson(v.req);
+    const other = await v.one('SELECT id FROM users WHERE username = ?', (username || '').trim());
+    if (!other) throw new Problem(404, 'No such user.');
+    await v.run('DELETE FROM feedback WHERE user_id = ? AND kind = ? AND idx = ?', other.id, kind === 'review' ? 'review' : 'suggestion', Math.max(0, Math.min(2, Math.round(Number(idx) || 0))));
+    return ok({});
+  },
   'POST /api/track': async (v) => {
     const u = await v.mustBeIn(), { counts, day, quiz } = await readJson(v.req, 20_000);
     const raw = counts && typeof counts === 'object' ? counts : {};

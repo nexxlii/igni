@@ -594,15 +594,20 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .seal { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2.5px dashed var(--soft); border-radius: 99px; font-style: normal; font-weight: 800; }
 .got .seal { border: 0; background: var(--go); color: var(--on-go); }
 .mirror { border-radius: 20px; background: linear-gradient(var(--mid), var(--low)); } .mirror { position: sticky; top: -1.25rem; z-index: 3; } .mirror svg { display: block; width: 70%; max-height: 14rem; margin: auto; padding-top: .5rem; overflow: hidden; }
-.outfits { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
-.cos { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: .25rem; border-radius: 14px; background: var(--field); overflow: hidden; transition: transform .12s ease, background .12s ease, box-shadow .12s ease; }
+.outfits { display: grid; grid-template-columns: repeat(4, 1fr); gap: .55rem; }
+.cos { display: flex; flex-direction: column; gap: .32rem; padding: .3rem; border-radius: 15px; background: var(--field); transition: transform .13s ease, background .13s ease, box-shadow .13s ease; }
 .cos:hover { transform: translateY(-2px); background: var(--lift); }
+.cos:active { transform: translateY(0) scale(.97); }
+.cos-view { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-radius: 11px; overflow: hidden; background: color-mix(in srgb, var(--panel) 50%, transparent); }
 .cos .cos-svg { display: block; width: 100%; height: 100%; }
-.cos.locked .cos-svg { opacity: .45; filter: grayscale(.45); }
-.cos[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--go); background: color-mix(in srgb, var(--go) 15%, var(--field)); }
-.cos-lock { position: absolute; left: .3rem; right: .3rem; bottom: .3rem; display: inline-flex; align-items: center; justify-content: center; gap: .18rem; height: 1.3rem; border-radius: 8px; background: rgb(0 0 0 / .58); color: #fff; font-size: .72rem; font-weight: 800; }
-.cos-lock svg { width: .78rem; height: .78rem; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
-.cos-theme { display: block; width: 100%; height: 100%; min-height: 3.2rem; border-radius: 10px; background: linear-gradient(150deg, var(--top), var(--mid) 52%, var(--low)); }
+.cos .cos-theme { display: block; width: 100%; height: 100%; background: linear-gradient(150deg, var(--top), var(--mid) 52%, var(--low)); }
+.cos.locked .cos-view { opacity: .5; filter: grayscale(.4); }
+.cos-name { font-size: .76rem; font-weight: 600; line-height: 1.15; text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cos[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--go); background: color-mix(in srgb, var(--go) 16%, var(--field)); }
+.cos[aria-pressed="true"] .cos-name { color: var(--text); }
+.cos-lock { position: absolute; top: .28rem; right: .28rem; display: inline-flex; align-items: center; gap: .14rem; height: 1.15rem; padding: 0 .35rem; border-radius: 7px; background: rgb(0 0 0 / .62); color: #fff; font-size: .68rem; font-weight: 800; }
+.cos-lock svg { width: .68rem; height: .68rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.c-current { margin: .8rem 0 .1rem; font-size: 1.1rem; font-weight: 700; text-align: center; color: var(--text); min-height: 1.5rem; }
 @media (max-width: 560px) { .outfits { grid-template-columns: repeat(3, 1fr); } }
 .cos-svg .cs-drift { animation: csdrift 3.8s ease-in-out infinite alternate; } @keyframes csdrift { to { transform: translateX(8px); } }
 .cos-svg .cs-fall { animation: csfall 2.3s linear infinite; } @keyframes csfall { 0% { transform: translateY(-16px); opacity: 0; } 18%, 82% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
@@ -618,6 +623,7 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .fb-text { width: 100%; padding: .7rem .8rem; border-radius: 12px; background: var(--field); color: var(--text); caret-color: var(--go); border: 1px solid var(--line); font: inherit; resize: vertical; }
 .fb-row { display: flex; gap: .5rem; align-items: stretch; margin-bottom: .7rem; } .fb-row .fb-text { flex: 1; min-width: 0; } .fb-row .more { flex: none; width: auto; min-width: 5rem; margin: 0; padding: 0 1.1rem; align-self: stretch; }
 .fb-note { min-height: 1.1rem; color: var(--bad); } #fb-review-save { margin-top: .5rem; }
+.fb-body { display: block; margin-top: .25rem; color: var(--text); font-size: .95rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tabs { display: flex; gap: .35rem; margin: 0 -1.4rem .9rem; padding: .3rem 1.4rem; overflow-x: auto; scrollbar-width: none; } .tabs button { flex: none; height: 2.4rem; padding: 0 .9rem; border-radius: 99px; background: var(--field); font-weight: 600; } .tabs [aria-pressed="true"] { background: var(--go); color: var(--on-go); }
 #c-nick { margin-top: 1.2rem; }
 .danger { color: var(--bad); } .form-pop .about { margin: -.4rem 0 1rem; }
@@ -1084,9 +1090,16 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 </dialog>
 <dialog class="sheet" id="admin" aria-labelledby="admin-t">
   <div class="sheet-top"><h2 id="admin-t">Admin</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="hint">Everyone who uses Igni. You can ban someone (they can’t log in) or remove them. Passwords are encrypted and can’t be shown — that’s what keeps accounts safe.</p>
-  <input type="search" id="admin-search" class="focus-sub-text" placeholder="Search by name" autocomplete="off">
-  <ul class="admin-list" id="admin-list"></ul>
+  <div class="tabs" id="admin-tabs"><button type="button" value="users" aria-pressed="true">Users</button><button type="button" value="feedback" aria-pressed="false">Reviews</button></div>
+  <div id="admin-users-pane">
+    <p class="hint">Everyone who uses Igni. You can ban someone (they can’t log in) or remove them. Passwords are encrypted and can’t be shown — that’s what keeps accounts safe.</p>
+    <input type="search" id="admin-search" class="focus-sub-text" placeholder="Search by name" autocomplete="off">
+    <ul class="admin-list" id="admin-list"></ul>
+  </div>
+  <div id="admin-feedback-pane" hidden>
+    <p class="hint">Every review and suggestion people have left. Delete any you don’t want to keep.</p>
+    <ul class="admin-list" id="admin-fb-list"></ul>
+  </div>
 </dialog>
 <dialog class="sheet" id="friends" aria-labelledby="friends-t">
   <div class="sheet-top"><h2 id="friends-t">Friends</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -1181,6 +1194,7 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 <dialog class="sheet" id="customize" aria-labelledby="customize-t">
   <div class="sheet-top"><h2 id="customize-t">Customize</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="mirror" id="mirror" aria-hidden="true"></div>
+  <p class="c-current" id="c-current" aria-live="polite"></p>
   <p class="mirror-note" id="c-note" aria-live="polite"></p>
   <div class="tabs" id="c-tabs"><button type="button" value="blob">Colour</button><button type="button" value="hat">Hat</button><button type="button" value="face">Face</button><button type="button" value="neck">Neck</button><button type="button" value="hand">Hand</button><button type="button" value="aura">Magic</button><button type="button" value="pet">Pet</button><button type="button" value="decor">Camp</button><button type="button" value="sky">Sky</button><button type="button" value="flame">Fire</button><button type="button" value="theme">Theme</button><button type="button" value="sound">Sound</button></div>
   <div id="c-items" class="outfits"></div>
@@ -1662,11 +1676,27 @@ const AV_ICON = [
   'M4 8.5l4 3.5 4-6.5 4 6.5 4-3.5V17H4z', // crown
   'M12 4c3 0 5.5 2.4 5.5 5.4 0 2-1 3-2.4 4.6-1 1.1-1.2 1.8-1.2 3H10c0-1.2-.3-1.9-1.2-3C7.4 12.4 6.5 11.4 6.5 9.4 6.5 6.4 9 4 12 4zM10 19h4', // bulb
   'M7 10a5 5 0 0 1 10 0c0 3-2.2 4.4-2.2 7H9.2C9.2 14.4 7 13 7 10zM10 20h4', // droplet-ish
+  'M7 17a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A3.5 3.5 0 0 1 18 17z', // cloud
+  'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', // sun
+  'M9 18a2 2 0 1 1-2-2 2 2 0 0 1 2 2zM9 16V5l10-2v11M19 14a2 2 0 1 1-2-2 2 2 0 0 1 2 2z', // music note
+  'M5 4h14v15H7a2 2 0 0 0-2 2V4zM9 4v15', // book
+  'M12 2c3 2.5 5 6.5 5 11l-1.5 3h-7L7 13c0-4.5 2-8.5 5-11zM12 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', // rocket
+  'M6 3h12l3 6-9 12L3 9z', // diamond
+  'M12 13c-2.5 0-4 1.8-4 3.5S9.5 20 12 20s4-1 4-3.5S14.5 13 12 13zM7 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 7a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 10 7zM14 7a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 14 7z', // paw
+  'M15 12c0-3.5-4-5.5-9-5 1.5 2 1.5 3 0 5 5 .5 9-1.5 9-5zM15 12l5-3v6zM10 10h.01', // fish
+  'M12 2v20M3.5 7l17 10M20.5 7l-17 10', // snowflake
+  'M5 6l2.5 3h9L19 6v11a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM9 13h.01M15 13h.01', // cat
+  'M12 8c-1.5-3-6-2.5-6 1.5 0 4 3.5 6.5 6 8.5 2.5-2 6-4.5 6-8.5 0-4-4.5-4.5-6-1.5zM12 7.5c0-2 1.5-3.5 3.5-3.5', // apple
+  'M12 3l7 2.5v5.5c0 4.2-3 7.8-7 9-4-1.2-7-4.8-7-9V5.5z', // shield
+  'M5 10h14v10H5zM4 7h16v3H4zM12 7v13M12 7C10 3 6 4 7 7M12 7c2-4 6-3 5 0', // gift
+  'M2 20h20L13 6l-3.5 6L7 9z', // mountain
+  'M12 3a9 7 0 0 1 9 7H3a9 7 0 0 1 9-7zM12 10v8a2 2 0 0 0 4 0', // umbrella
 ];
 const AVATARS = Array.from({ length: 25 }, (_, i) => ({ bg: AV_BG[(i * 3) % AV_BG.length], icon: AV_ICON[i % AV_ICON.length] }));
+let avgSeq = 0;
 function avatarSVG(i) {
-  const a = AVATARS[((i | 0) % 25 + 25) % 25];
-  return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="avg${i}" cx=".35" cy=".3"><stop offset="0" stop-color="${a.bg[1]}"/><stop offset="1" stop-color="${a.bg[0]}"/></radialGradient></defs><rect width="48" height="48" rx="14" fill="url(#avg${i})"/><g transform="translate(12 12) scale(1)" fill="#fff" fill-opacity=".95"><path d="${a.icon}"/></g></svg>`;
+  const a = AVATARS[((i | 0) % 25 + 25) % 25], id = `avg${i}_${avgSeq++}`; // unique id per render so gradients never collide across copies
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".3"><stop offset="0" stop-color="${a.bg[1]}"/><stop offset="1" stop-color="${a.bg[0]}"/></radialGradient></defs><rect width="48" height="48" rx="14" fill="url(#${id})"/><g transform="translate(12 12) scale(1)" fill="#fff" fill-opacity=".95" stroke="#fff" stroke-opacity=".95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${a.icon}"/></g></svg>`;
 }
 function setAvatar(node, i) { if (node) node.innerHTML = avatarSVG(i); }
 function colorRow(box, name, label, get, set, colors = PALETTE) {
@@ -3919,6 +3949,14 @@ function cosPreview(slot, id) {
   svg.innerHTML = (slot === 'sky' ? SKY_MINI : DECOR_MINI)[id] || '';
   return svg;
 }
+// Shows which item is on right now, e.g. "Fire · Orange", under the preview
+function showCurrent() {
+  const tabBtn = $('c-tabs').querySelector(`[value="${tab}"]`);
+  const tabName = tabBtn ? tabBtn.textContent : '';
+  let curName = '';
+  if (SLOTS.includes(tab)) { const cur = (profile.items[tab] || []).find((i) => i.id === style[tab]); curName = cur ? cur.name : ''; }
+  $('c-current').textContent = curName ? `${tabName} · ${curName}` : tabName;
+}
 // The top preview: just the ghost for worn items, the whole campfire scene for Fire and Theme
 function mirror(look) {
   const s = look || style;
@@ -3956,14 +3994,17 @@ function customize() {
   const next = Object.values(profile.items).flat().filter((i) => i.need > profile.embers).sort((a, b) => a.need - b.need)[0];
   const tell = (text) => { $('c-note').textContent = text; };
   tell(next ? `You have ${profile.embers} embers. ${next.name} unlocks at ${next.need}.` : `You have ${profile.embers} embers and unlocked everything!`);
+  showCurrent();
   if (tab === 'blob') colorRow($('c-blob'), 'c-blob', 'Ghost colour', () => style.blob, (c) => { change({ blob: c }); firstStyle(); }, ['#ff9440', '#ffc14d', '#ffd84d', '#ff7a6b', '#ff6b9d', '#f08cb4', '#c77dff', '#b394e8', '#8a7bf0', '#7fb2ee', '#5fd0ff', '#6cc9b4', '#3fd9c0', '#a4cc6a', '#6fd47a', '#f4f1ff', '#ffd1a8', '#c0b7a8', '#8d8a9c', '#5b6b8c']);
   if (SLOTS.includes(tab)) $('c-items').replaceChildren(...profile.items[tab].map((o) => {
     const locked = o.need > profile.embers;
     const b = el('button', 'cos' + (locked ? ' locked' : ''));
-    b.title = o.name; // hover shows the name — the tile itself stays clean
+    b.title = o.name;
     b.setAttribute('aria-label', locked ? `${o.name} — ${o.need} embers to unlock` : o.name);
-    b.append(cosPreview(tab, o.id));
-    if (locked) b.append(lockBadge(o.need));
+    const view = el('div', 'cos-view');
+    view.append(cosPreview(tab, o.id));
+    if (locked) view.append(lockBadge(o.need));
+    b.append(view, el('span', 'cos-name', o.name)); // the preview, with the name underneath so you know what it is
     b.setAttribute('aria-pressed', style[tab] === o.id);
     b.addEventListener('click', () => {
       const look = { ...style, [tab]: o.id };
@@ -3974,6 +4015,7 @@ function customize() {
       if (locked) return tell(`${o.name}: ${o.need - profile.embers} more embers to go. Missions and achievements get you there.`);
       change({ [tab]: o.id });
       firstStyle();
+      showCurrent();
       if (tab === 'theme') track('theme');
       pick($('c-items'), (x) => x === b);
     });
@@ -4001,7 +4043,7 @@ async function openSheet(id) {
   if (id === 'feedback') { openFeedback(); return slideOpen($('feedback')); }
   if (id === 'qna') return slideOpen($('qna'));
   if (id === 'account') { loadAccount(); return slideOpen($('account')); }
-  if (id === 'admin') { adminUsers = null; $('admin-search').value = ''; loadAdmin(); return slideOpen($('admin')); }
+  if (id === 'admin') { adminUsers = null; $('admin-search').value = ''; adminTab('users'); loadAdmin(); return slideOpen($('admin')); }
   try { await loadProfile(); if (id === 'grades') await loadGrades(); } catch (err) { return toast(errorText(err), () => openSheet(id)); }
   if (id === 'customize') customize();
   slideOpen($(id));
@@ -4215,7 +4257,7 @@ async function loadAccount() {
     return b;
   }));
   // featured achievement picker
-  const earned = (achvData || []).filter((a) => a.done);
+  const earned = (achvData || []).filter((a) => a.done).sort((a, b) => a.title.localeCompare(b.title));
   $('feat-note').textContent = earned.length ? 'Pick one to show next to your name.' : 'Earn an achievement first, then you can show it off here.';
   const pickFeat = async (a) => {
     try { await ask('/api/featured', a ? { id: a.id, title: a.title } : {}); } catch (err) { return toast(errorText(err), async () => {}); }
@@ -4443,6 +4485,38 @@ function drawAdmin() {
   }));
 }
 $('admin-search').addEventListener('input', () => { if (adminUsers) drawAdmin(); });
+function adminTab(which) {
+  $('admin-tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.value === which));
+  $('admin-users-pane').hidden = which !== 'users';
+  $('admin-feedback-pane').hidden = which !== 'feedback';
+  if (which === 'feedback') loadAdminFeedback();
+}
+$('admin-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) adminTab(b.value); });
+async function loadAdminFeedback() {
+  $('admin-fb-list').replaceChildren(el('li', 'board-load', 'Loading…'));
+  let items;
+  try { items = (await ask('/api/admin/feedback')).items || []; }
+  catch (err) { return $('admin-fb-list').replaceChildren(el('li', 'board-load', errorText(err))); }
+  if (!items.length) return $('admin-fb-list').replaceChildren(el('li', 'board-load', 'No reviews or suggestions yet.'));
+  $('admin-fb-list').replaceChildren(...items.map((it) => {
+    const li = el('li', 'admin-row'), main = el('div', 'friend-main');
+    const head = el('b', '');
+    head.textContent = it.kind === 'review' ? `${'★'.repeat(it.stars || 0)}${'☆'.repeat(5 - (it.stars || 0))}  ${it.name}` : `💡 ${it.name}`;
+    main.append(head);
+    if (it.body) main.append(el('span', 'fb-body', it.body));
+    else if (it.kind === 'review') main.append(el('span', 'friend-stats', '(rating only)'));
+    li.append(main);
+    const del = el('button', 'mini wide danger', 'Delete');
+    let armed = null;
+    del.addEventListener('click', async () => {
+      if (!armed) { del.textContent = 'Tap again'; del.classList.add('armed'); armed = setTimeout(() => { armed = null; del.textContent = 'Delete'; del.classList.remove('armed'); }, 3000); return; }
+      clearTimeout(armed); armed = null;
+      try { await ask('/api/admin/feedback/delete', { username: it.username, kind: it.kind, idx: it.idx }); li.remove(); } catch (err) { toast(errorText(err), async () => {}); }
+    });
+    const acts = el('div', 'admin-acts'); acts.append(del); li.append(acts);
+    return li;
+  }));
+}
 
 // ---- "What should I study?" ----
 let advice = null;
