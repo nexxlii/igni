@@ -1475,6 +1475,8 @@ var ANYWHERE = `fuck fuk fck phuck shit bitch biatch cunt pussy penis vagina por
  hitler nazi kkk heil holocaust isis jihad terrorist killyourself suicide pedo paedo epstein molest blowjob handjob dildo orgasm masturbat boobs titties
  asshole arsehole dickhead cocksuck motherf wanker bollock jizz cumshot horny milf incest bastard gooner gooning deeznut ligma
  suck sux cuck coom coomer ejacul scrotum ballsack ballsak nutsack nutsak rimjob felch smegma chode knobhead dihs
+ rape raping rapey groom groomer childporn childp nonce beastial bestial zoophil necrophil cumming creampie gangbang bukkake goatse lolicon shota
+ niggers negro coons chink gook wetback towelhead groyper simpjak
  kanker tering tyfus klootzak hoer neuk kutwijf kuthoer mongool flikker nikker eikel godver kakker lulhannes pijpen
  caralho foda puta merda buceta viado cabrao punheta paneleiro
  mierda pendejo cabron maricon scheisse arschloch fotze schlampe hurensohn putain salope encule
@@ -1513,8 +1515,9 @@ function isWeird(name) {
 }
 var NOT_ALLOWED = "That one isn’t allowed. Pick something else.";
 function usernameProblem(n) {
-  if (typeof n !== "string" || !/^[A-Za-z0-9_-]{3,20}$/.test(n)) return "Use 3 to 20 letters, numbers, - or _.";
+  if (typeof n !== "string" || !/^[A-Za-z0-9_-]{5,12}$/.test(n)) return "Use 5 to 12 letters, numbers, - or _.";
   if (!/[A-Za-z]/.test(n)) return "Use at least one letter.";
+  if (/^(.)\1+$/i.test(n)) return NOT_ALLOWED;
   return isWeird(n) ? NOT_ALLOWED : null;
 }
 var cleanNickname = (n) => typeof n === "string" ? n.normalize("NFC").trim().replace(/\s+/g, " ") : "";

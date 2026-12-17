@@ -11,7 +11,13 @@ const { newProfile, track, view, achievementsFor, checkStyle, cleanProfile, good
 // The one account that can see every user and ban/remove people. Change this to make a different username the admin.
 const ADMIN = 'test5';
 const GRANT_VERSION = 4; // bump whenever cosmetics or achievements are added, so the admin re-grants
-const isAdmin = (u) => !!u && u.username.toLowerCase() === ADMIN;
+const isAdmin = (u) => !!u && (u.username.toLowerCase() === ADMIN || !!u.is_admin);
+function deviceName(ua) { // a friendly "Chrome on Windows" from the sign-up user-agent
+  if (!ua) return '';
+  const os = /Windows/.test(ua) ? 'Windows' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Unknown OS';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser';
+  return `${br} on ${os}`;
+}
 
 const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000, MIN = 60 * 1000, ONLINE_MS = 90 * 1000;
 // Values no honest client ever sends in one update — hitting one means the data was tampered with.
@@ -50,11 +56,12 @@ const setUp = (db) => (ready ||= db.batch([
   `CREATE TABLE IF NOT EXISTS friend_requests (from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (from_id, to_id))`,
   `CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS feedback (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, idx INTEGER NOT NULL, stars INTEGER, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (user_id, kind, idx))`,
+  `CREATE TABLE IF NOT EXISTS review_votes (review_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, voter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, vote INTEGER NOT NULL, PRIMARY KEY (review_user_id, voter_id))`,
   ...Object.keys(LISTS).flatMap((name) => [
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
 ].map((s) => db.prepare(s)))
-  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } return r; })
+  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
   .catch((e) => { ready = undefined; throw e; }));
 
 class Problem extends Error {
@@ -112,7 +119,7 @@ class Visit {
   token() { return /(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/.exec(this.req.headers.get('cookie') || '')?.[1]; }
   async who() {
     const t = this.token();
-    return t ? this.one('SELECT u.id, u.username, u.nickname FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
+    return t ? this.one('SELECT u.id, u.username, u.nickname, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
   }
   async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
   async mustBeAdmin() { const u = await this.mustBeIn(); if (!isAdmin(u)) throw new Problem(403, 'Not allowed.'); return u; }
@@ -204,7 +211,8 @@ const api = {
     if (await v.one('SELECT 1 AS x FROM users WHERE username = ?', username)) throw taken();
     await v.limit(`signup:${v.ip}`, 20, 4 * MIN15, 'Too many new accounts from here. Try again in an hour.');
     // Two people picking the same name at the same moment: the database lets only one in
-    const row = await v.one('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now());
+    const ua = (v.req.headers.get('user-agent') || '').slice(0, 300);
+    const row = await v.one('INSERT INTO users (username, password_hash, created_at, signup_ip, signup_ua) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now(), v.ip || '', ua);
     if (!row) throw taken();
     return json(201, { username }, await v.startSession(row.id));
   },
@@ -321,14 +329,23 @@ const api = {
   'GET /api/admin/users': async (v) => {
     await v.mustBeAdmin();
     const day = dayOf(null), now = Date.now();
-    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
+    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.banned_at, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, u.is_admin, u.signup_ip, u.signup_ua, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
     const users = rows.map((r) => {
       let s = { embers: 0, mins: 0, level: 1 };
       if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
       const online = !!r.last_seen && now - r.last_seen < ONLINE_MS;
-      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, admin: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null };
+      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, bannedAt: r.banned_at || null, admin: r.username.toLowerCase() === ADMIN || !!r.is_admin, owner: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null, device: deviceName(r.signup_ua), ua: r.signup_ua || '', ip: r.signup_ip || '' };
     });
     return ok({ users });
+  },
+  'POST /api/admin/grant': async (v) => {
+    await v.mustBeAdmin();
+    const { username, admin } = await readJson(v.req), name = (username || '').trim();
+    if (name.toLowerCase() === ADMIN) throw new Problem(400, 'That’s the owner account — it already has everything.');
+    const other = await v.one('SELECT id FROM users WHERE username = ?', name);
+    if (!other) throw new Problem(404, 'No user with that name.');
+    await v.run('UPDATE users SET is_admin = ? WHERE id = ?', admin ? 1 : 0, other.id);
+    return ok({ username: name, admin: !!admin });
   },
   'POST /api/admin/unflag': async (v) => {
     await v.mustBeAdmin();
@@ -340,7 +357,7 @@ const api = {
     await v.mustBeAdmin();
     const { username, banned } = await readJson(v.req), name = (username || '').trim();
     if (name.toLowerCase() === ADMIN) throw new Problem(400, 'You can’t ban the admin account.');
-    await v.run('UPDATE users SET banned = ? WHERE username = ?', banned ? 1 : 0, name);
+    await v.run('UPDATE users SET banned = ?, banned_at = ? WHERE username = ?', banned ? 1 : 0, banned ? Date.now() : null, name);
     if (banned) await v.run('DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)', name); // kick them out now
     return ok({});
   },
@@ -422,8 +439,8 @@ const api = {
     const other = await v.one('SELECT id, nickname, username FROM users WHERE username = ?', (v.url.searchParams.get('with') || '').trim());
     if (!other) throw new Problem(404, 'No such player.');
     if (!(await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id))) throw new Problem(403, 'You can only chat with friends.');
-    const rows = await v.all('SELECT from_id, body, created_at FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) ORDER BY id DESC LIMIT 80', u.id, other.id);
-    return ok({ name: other.nickname || other.username, username: other.username, messages: rows.reverse().map((r) => ({ mine: r.from_id === u.id, body: r.body, at: r.created_at })) });
+    const rows = await v.all('SELECT from_id, body, share, created_at FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) ORDER BY id DESC LIMIT 80', u.id, other.id);
+    return ok({ name: other.nickname || other.username, username: other.username, messages: rows.reverse().map((r) => ({ mine: r.from_id === u.id, body: r.body, share: r.share ? JSON.parse(r.share) : null, at: r.created_at })) });
   },
   'POST /api/teams/send': async (v) => {
     const u = await v.mustBeIn(), { to, text } = await readJson(v.req);
@@ -436,6 +453,22 @@ const api = {
     await v.run('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)', u.id, other.id, text.trim(), Date.now());
     return ok({ sent: true });
   },
+  'POST /api/teams/share': async (v) => {
+    const u = await v.mustBeIn(), { to, share } = await readJson(v.req, 220_000);
+    const other = await v.one('SELECT id FROM users WHERE username = ?', (to || '').trim());
+    if (!other) throw new Problem(404, 'No such player.');
+    if (!(await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id))) throw new Problem(403, 'You can only chat with friends.');
+    if (!share || typeof share !== 'object' || !Array.isArray(share.pages) || !share.pages.length) throw new Problem(400, 'Nothing to share.');
+    const name = String(share.name || 'Shared notebook').slice(0, 60);
+    const nameBad = messageProblem(name);
+    if (nameBad && nameBad !== 'Write something first.') throw new Problem(400, nameBad, 'share');
+    const pages = share.pages.slice(0, 30).map((p) => ({ title: String(p.title || '').slice(0, 120), body: String(p.body || '').slice(0, 20000) }));
+    const payload = JSON.stringify({ name, sticker: String(share.sticker || '').slice(0, 20), pages });
+    if (payload.length > 190_000) throw new Problem(400, 'That notebook is too big to send.');
+    await v.limit(`chat:${v.ip}`, 150, MIN15, 'You’re sending things too fast. Take a breather.');
+    await v.run('INSERT INTO messages (from_id, to_id, body, share, created_at) VALUES (?, ?, ?, ?, ?)', u.id, other.id, '', payload, Date.now());
+    return ok({ sent: true });
+  },
 
   // ---- Reviews & suggestions: one review (1–5 stars) and up to three suggestions per person, all editable ----
   'GET /api/feedback': async (v) => {
@@ -444,6 +477,30 @@ const api = {
     const review = rows.find((r) => r.kind === 'review');
     const suggestions = [0, 1, 2].map((i) => (rows.find((r) => r.kind === 'suggestion' && r.idx === i) || {}).body || '');
     return ok({ review: review ? { stars: review.stars, body: review.body || '' } : null, suggestions });
+  },
+  'GET /api/reviews': async (v) => {
+    const u = await v.mustBeIn();
+    const rows = await v.all(`SELECT f.user_id, us.username, us.nickname, f.stars, f.body, f.at,
+      (SELECT COUNT(*) FROM review_votes rv WHERE rv.review_user_id = f.user_id AND rv.vote = 1) AS likes,
+      (SELECT COUNT(*) FROM review_votes rv WHERE rv.review_user_id = f.user_id AND rv.vote = -1) AS dislikes,
+      (SELECT vote FROM review_votes rv WHERE rv.review_user_id = f.user_id AND rv.voter_id = ?1) AS myvote
+      FROM feedback f JOIN users us ON us.id = f.user_id
+      WHERE f.kind = 'review' AND us.banned = 0 AND (f.body IS NOT NULL AND f.body != '')
+      ORDER BY (likes - dislikes) DESC, f.at DESC LIMIT 100`, u.id);
+    return ok({ reviews: rows.map((r) => ({ username: r.username, name: r.nickname || r.username, stars: r.stars, body: r.body || '', likes: r.likes, dislikes: r.dislikes, myVote: r.myvote || 0, mine: r.user_id === u.id })) });
+  },
+  'POST /api/review/vote': async (v) => {
+    const u = await v.mustBeIn(), { username, vote } = await readJson(v.req);
+    const author = await v.one('SELECT id FROM users WHERE username = ?', (username || '').trim());
+    if (!author) throw new Problem(404, 'No such review.');
+    if (author.id === u.id) throw new Problem(400, 'You can’t vote on your own review.');
+    const vv = vote === 1 ? 1 : vote === -1 ? -1 : 0;
+    await v.limit(`vote:${u.id}`, 200, MIN15, 'Slow down a little.');
+    if (!vv) await v.run('DELETE FROM review_votes WHERE review_user_id = ? AND voter_id = ?', author.id, u.id);
+    else await v.run('INSERT INTO review_votes (review_user_id, voter_id, vote) VALUES (?, ?, ?) ON CONFLICT(review_user_id, voter_id) DO UPDATE SET vote = excluded.vote', author.id, u.id, vv);
+    const likes = (await v.one('SELECT COUNT(*) AS n FROM review_votes WHERE review_user_id = ? AND vote = 1', author.id)).n;
+    const dislikes = (await v.one('SELECT COUNT(*) AS n FROM review_votes WHERE review_user_id = ? AND vote = -1', author.id)).n;
+    return ok({ likes, dislikes, myVote: vv });
   },
   'POST /api/review': async (v) => {
     const u = await v.mustBeIn(), { stars, body } = await readJson(v.req);
