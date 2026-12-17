@@ -108,7 +108,7 @@ const setUp = (db) => (ready ||= db.batch([
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
 ].map((s) => db.prepare(s)))
-  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER', 'signup_fp TEXT', 'profile_backup TEXT', 'email TEXT', 'email_pending TEXT', 'email_code TEXT', 'email_code_at INTEGER', 'email_tries INTEGER NOT NULL DEFAULT 0']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
+  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER', 'signup_fp TEXT', 'profile_backup TEXT', 'email TEXT', 'email_pending TEXT', 'email_code TEXT', 'email_code_at INTEGER', 'email_tries INTEGER NOT NULL DEFAULT 0', 'teams_seen INTEGER NOT NULL DEFAULT 0']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
   .catch((e) => { ready = undefined; throw e; }));
 
 class Problem extends Error {
@@ -166,7 +166,7 @@ class Visit {
   token() { return /(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/.exec(this.req.headers.get('cookie') || '')?.[1]; }
   async who() {
     const t = this.token();
-    return t ? this.one('SELECT u.id, u.username, u.nickname, u.is_admin, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
+    return t ? this.one('SELECT u.id, u.username, u.nickname, u.is_admin, u.email, u.teams_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
   }
   async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
   async mustBeAdmin() { const u = await this.mustBeIn(); if (!isAdmin(u)) throw new Problem(403, 'Not allowed.'); return u; }
@@ -526,11 +526,19 @@ const api = {
   },
 
   // ---- Teams: chat with friends you've added (moderated) ----
+  // Badge counts for the dock: pending friend requests, and messages that arrived since Teams was last opened.
+  'GET /api/alerts': async (v) => {
+    const u = await v.who(); if (!u) return ok({ requests: 0, unread: 0 });
+    const requests = (await v.one('SELECT count(*) AS n FROM friend_requests WHERE to_id = ?', u.id)).n;
+    const unread = (await v.one('SELECT count(*) AS n FROM messages WHERE to_id = ? AND created_at > ?', u.id, u.teams_seen || 0)).n;
+    return ok({ requests, unread });
+  },
   'GET /api/teams': async (v) => {
     const u = await v.mustBeIn();
     const other = await v.one('SELECT id, nickname, username FROM users WHERE username = ?', (v.url.searchParams.get('with') || '').trim());
     if (!other) throw new Problem(404, 'No such player.');
     if (!(await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id))) throw new Problem(403, 'You can only chat with friends.');
+    await v.run('UPDATE users SET teams_seen = ? WHERE id = ?', Date.now(), u.id); // opening a chat clears the unread badge
     const rows = await v.all('SELECT from_id, body, share, created_at FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) ORDER BY id DESC LIMIT 80', u.id, other.id);
     return ok({ name: other.nickname || other.username, username: other.username, messages: rows.reverse().map((r) => ({ mine: r.from_id === u.id, body: r.body, share: r.share ? JSON.parse(r.share) : null, at: r.created_at })) });
   },
