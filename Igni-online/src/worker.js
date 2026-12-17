@@ -18,6 +18,8 @@ function deviceName(ua) { // a friendly "Chrome on Windows" from the sign-up use
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser';
   return `${br} on ${os}`;
 }
+// Screen/timezone/language the browser reports at sign-up — extra signals to spot one person making many accounts
+const fpOf = (f) => (f && typeof f === 'object') ? JSON.stringify({ screen: String(f.screen || '').slice(0, 20), tz: String(f.tz || '').slice(0, 60), lang: String(f.lang || '').slice(0, 25), platform: String(f.platform || '').slice(0, 40) }) : null;
 
 const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000, MIN = 60 * 1000, ONLINE_MS = 90 * 1000;
 // Values no honest client ever sends in one update — hitting one means the data was tampered with.
@@ -57,11 +59,12 @@ const setUp = (db) => (ready ||= db.batch([
   `CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS feedback (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, idx INTEGER NOT NULL, stars INTEGER, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (user_id, kind, idx))`,
   `CREATE TABLE IF NOT EXISTS review_votes (review_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, voter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, vote INTEGER NOT NULL, PRIMARY KEY (review_user_id, voter_id))`,
+  `CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT)`,
   ...Object.keys(LISTS).flatMap((name) => [
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
 ].map((s) => db.prepare(s)))
-  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
+  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER', 'signup_fp TEXT', 'profile_backup TEXT']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
   .catch((e) => { ready = undefined; throw e; }));
 
 class Problem extends Error {
@@ -202,6 +205,7 @@ const api = {
   'POST /api/signup': async (v) => {
     const body = await readJson(v.req), { username, key } = body;
     if (body.website) throw new Problem(400, 'Something went wrong. Refresh the page and try again.', 'username'); // honeypot: a real sign-up leaves this empty
+    if (v.ip && await v.one('SELECT 1 AS x FROM banned_ips WHERE ip = ?', v.ip)) throw new Problem(403, 'Sign-ups from your network are blocked.'); // IP ban
     await v.limit(`signup-burst:${v.ip}`, 6, 2 * MIN, 'You’re signing up too fast. Wait a minute, then try again.'); // throttles rapid bot bursts
     await verifyBot(v, body.token); // Cloudflare Turnstile (only enforced once a secret is set)
     const problem = usernameProblem(username);
@@ -211,8 +215,8 @@ const api = {
     if (await v.one('SELECT 1 AS x FROM users WHERE username = ?', username)) throw taken();
     await v.limit(`signup:${v.ip}`, 20, 4 * MIN15, 'Too many new accounts from here. Try again in an hour.');
     // Two people picking the same name at the same moment: the database lets only one in
-    const ua = (v.req.headers.get('user-agent') || '').slice(0, 300);
-    const row = await v.one('INSERT INTO users (username, password_hash, created_at, signup_ip, signup_ua) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now(), v.ip || '', ua);
+    const ua = (v.req.headers.get('user-agent') || '').slice(0, 300), fp = fpOf(body.fp);
+    const row = await v.one('INSERT INTO users (username, password_hash, created_at, signup_ip, signup_ua, signup_fp) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now(), v.ip || '', ua, fp);
     if (!row) throw taken();
     return json(201, { username }, await v.startSession(row.id));
   },
@@ -225,6 +229,7 @@ const api = {
     const user = await v.one('SELECT id, username, password_hash, banned FROM users WHERE username = ?', username);
     if (!matches(key, user ? user.password_hash : NOBODY) || !user) throw no();
     if (user.banned) throw new Problem(403, 'This account has been banned.');
+    if (v.ip && user.username.toLowerCase() !== ADMIN && await v.one('SELECT 1 AS x FROM banned_ips WHERE ip = ?', v.ip)) throw new Problem(403, 'Access from your network is blocked.'); // IP ban (owner can always get in)
     await v.run('DELETE FROM hits WHERE key = ?', mine);
     return ok({ username: user.username }, await v.startSession(user.id));
   },
@@ -329,22 +334,42 @@ const api = {
   'GET /api/admin/users': async (v) => {
     await v.mustBeAdmin();
     const day = dayOf(null), now = Date.now();
-    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.banned_at, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, u.is_admin, u.signup_ip, u.signup_ua, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
+    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.banned_at, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, u.is_admin, u.signup_ip, u.signup_ua, u.signup_fp, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
+    const blockedIps = new Set((await v.all('SELECT ip FROM banned_ips')).map((r) => r.ip));
     const users = rows.map((r) => {
       let s = { embers: 0, mins: 0, level: 1 };
       if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
       const online = !!r.last_seen && now - r.last_seen < ONLINE_MS;
-      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, bannedAt: r.banned_at || null, admin: r.username.toLowerCase() === ADMIN || !!r.is_admin, owner: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null, device: deviceName(r.signup_ua), ua: r.signup_ua || '', ip: r.signup_ip || '' };
+      let fp = null; if (r.signup_fp) { try { fp = JSON.parse(r.signup_fp); } catch { /* ignore */ } }
+      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, bannedAt: r.banned_at || null, admin: r.username.toLowerCase() === ADMIN || !!r.is_admin, owner: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null, device: deviceName(r.signup_ua), ua: r.signup_ua || '', ip: r.signup_ip || '', fp, ipBanned: !!(r.signup_ip && blockedIps.has(r.signup_ip)) };
     });
     return ok({ users });
+  },
+  'POST /api/admin/ipban': async (v) => {
+    await v.mustBeAdmin();
+    const { ip, blocked } = await readJson(v.req), addr = String(ip || '').trim().slice(0, 64);
+    if (!addr) throw new Problem(400, 'No IP address given.', 'ip');
+    if (blocked) { await v.run('INSERT INTO banned_ips (ip, at) VALUES (?, ?) ON CONFLICT (ip) DO NOTHING', addr, Date.now()); await v.run('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE signup_ip = ?)', addr); } // block + kick everyone from that IP
+    else await v.run('DELETE FROM banned_ips WHERE ip = ?', addr);
+    return ok({ ip: addr, blocked: !!blocked });
   },
   'POST /api/admin/grant': async (v) => {
     await v.mustBeAdmin();
     const { username, admin } = await readJson(v.req), name = (username || '').trim();
     if (name.toLowerCase() === ADMIN) throw new Problem(400, 'That’s the owner account — it already has everything.');
-    const other = await v.one('SELECT id FROM users WHERE username = ?', name);
+    const other = await v.one('SELECT id, is_admin FROM users WHERE username = ?', name);
     if (!other) throw new Problem(404, 'No user with that name.');
-    await v.run('UPDATE users SET is_admin = ? WHERE id = ?', admin ? 1 : 0, other.id);
+    if (admin) {
+      // promoting: snapshot their real progress first (so removing admin later puts it back), then they get everything to test with
+      if (!other.is_admin) { const cur = await v.one('SELECT item FROM profiles WHERE user_id = ?', other.id); await v.run('UPDATE users SET is_admin = 1, profile_backup = ? WHERE id = ?', cur ? cur.item : '', other.id); }
+    } else {
+      // removing: restore the progress they had before they were made admin (empty backup / none → clean slate from their real content)
+      await v.run('UPDATE users SET is_admin = 0 WHERE id = ?', other.id);
+      const row = await v.one('SELECT profile_backup FROM users WHERE id = ?', other.id);
+      if (row && row.profile_backup) await v.run('UPDATE profiles SET item = ?, rev = rev + 1 WHERE user_id = ?', row.profile_backup, other.id);
+      else await v.run('DELETE FROM profiles WHERE user_id = ?', other.id); // no snapshot → regenerate a fresh profile from their timetable/notebooks
+      await v.run('UPDATE users SET profile_backup = NULL WHERE id = ?', other.id);
+    }
     return ok({ username: name, admin: !!admin });
   },
   'POST /api/admin/unflag': async (v) => {
