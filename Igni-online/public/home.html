@@ -2338,6 +2338,14 @@ function deviceInfo() {
     };
   } catch { return null; }
 }
+// A stable per-browser id, kept in localStorage, used only to limit new accounts per device.
+function deviceId() {
+  try {
+    let d = localStorage.getItem('igni-device');
+    if (!d || !/^[a-f0-9]{32}$/.test(d)) { d = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('igni-device', d); }
+    return d;
+  } catch { return ''; }
+}
 const plainFetch = window.fetch.bind(window);
 let botToken = ''; // latest Cloudflare Turnstile token, if the bot check is switched on
 window.fetch = async (path, options) => {
@@ -2350,6 +2358,7 @@ window.fetch = async (path, options) => {
     payload.token = botToken;
     payload.website = document.querySelector('#signup [name="website"]')?.value || '';
     payload.fp = deviceInfo(); // screen/timezone/language the browser already exposes — helps spot one person making many accounts
+    payload.device = deviceId(); // a per-browser id so we can cap new accounts to one per device per day
   }
   const res = await plainFetch(path, { ...options, body: JSON.stringify(payload) });
   if (path === '/api/signup' && !res.ok) { try { window.turnstile?.reset(); } catch { /* ignore */ } botToken = ''; } // tokens are single-use
@@ -3815,6 +3824,7 @@ async function openHome() {
   nameSpot.textContent = me.nickname || username;
   if (me.admin) $('admin-btn').hidden = false; // only the admin account sees this
   myEmail = me.email || null; isAdminUser = !!me.admin; gateEmail(); // must link an email before using the app (owner exempt)
+  if (!myEmail && !isAdminUser) return; // gated: don't load the app (the server refuses it too) until the email is verified
   refreshAlerts();
   if (!me.nickname) openNick(''); // just signed up, or never picked one
   else if (!tour.done()) setTimeout(() => tour.start(), 500); // returning player who hasn't seen the tour

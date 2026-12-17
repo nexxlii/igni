@@ -165,8 +165,10 @@ class Visit {
 
   token() { return /(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/.exec(this.req.headers.get('cookie') || '')?.[1]; }
   async who() {
+    if (this._who !== undefined) return this._who; // memoised: the dispatcher's gate and the handler share one lookup
     const t = this.token();
-    return t ? this.one('SELECT u.id, u.username, u.nickname, u.is_admin, u.email, u.teams_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
+    this._who = t ? await this.one('SELECT u.id, u.username, u.nickname, u.is_admin, u.email, u.teams_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
+    return this._who;
   }
   async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
   async mustBeAdmin() { const u = await this.mustBeIn(); if (!isAdmin(u)) throw new Problem(403, 'Not allowed.'); return u; }
@@ -251,6 +253,8 @@ const api = {
     const body = await readJson(v.req), { username, key } = body;
     if (body.website) throw new Problem(400, 'Something went wrong. Refresh the page and try again.', 'username'); // honeypot: a real sign-up leaves this empty
     await v.limit(`signup-burst:${v.ip}`, 6, 2 * MIN, 'You’re signing up too fast. Wait a minute, then try again.'); // throttles rapid bot bursts (IP used only in-memory for rate limiting, never stored on the account)
+    const dev = String(body.device || '').match(/^[a-f0-9]{32}$/) ? body.device : null;
+    if (dev) await v.limit(`signup-dev:${dev}`, 1, DAY, 'You can make one account per day on this device. Try again tomorrow.'); // one new account per device per day
     await verifyBot(v, body.token); // Cloudflare Turnstile (only enforced once a secret is set)
     const problem = usernameProblem(username);
     if (problem) throw new Problem(400, problem, 'username');
@@ -709,6 +713,8 @@ for (const [name, { check, max, full }] of Object.entries(LISTS)) {
   };
 }
 
+// The only endpoints an unverified account may call: signing in, checking who they are, and verifying an email.
+const EMAIL_OPTIONAL = new Set(['GET /api/config', 'GET /api/me', 'POST /api/login', 'POST /api/signup', 'POST /api/logout', 'POST /api/email/start', 'POST /api/email/verify']);
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -724,7 +730,15 @@ export default {
       }
       if (req.method === 'POST' && req.headers.get('sec-fetch-site') === 'cross-site') throw new Problem(403, 'This request came from another site.');
       await setUp(env.DB);
-      return await route(new Visit(req, env, url));
+      const v = new Visit(req, env, url);
+      // Server-side email gate: a logged-in, non-admin account with no verified email can only reach the few
+      // endpoints needed to sign in and verify. Everything else is refused here, so the gate can't be skipped
+      // by calling the API directly.
+      if (!EMAIL_OPTIONAL.has(`${req.method} ${url.pathname}`)) {
+        const u = await v.who();
+        if (u && !u.email && !isAdmin(u)) throw new Problem(403, 'Verify your email to use Igni.', 'email');
+      }
+      return await route(v);
     } catch (e) {
       if (e instanceof Problem) return json(e.status, { error: e.message, field: e.field });
       console.error(e);
