@@ -10,7 +10,7 @@ const { aiTask, gradesFor } = tasks;
 const { newProfile, track, view, achievementsFor, checkStyle, cleanProfile, goodDay, grantAll } = game;
 // The one account that can see every user and ban/remove people. Change this to make a different username the admin.
 const ADMIN = 'test5';
-const GRANT_VERSION = 3; // bump whenever cosmetics or achievements are added, so the admin re-grants
+const GRANT_VERSION = 4; // bump whenever cosmetics or achievements are added, so the admin re-grants
 const isAdmin = (u) => !!u && u.username.toLowerCase() === ADMIN;
 
 const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000, MIN = 60 * 1000, ONLINE_MS = 90 * 1000;
@@ -49,6 +49,7 @@ const setUp = (db) => (ready ||= db.batch([
   `CREATE TABLE IF NOT EXISTS friends (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, friend_id))`,
   `CREATE TABLE IF NOT EXISTS friend_requests (from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (from_id, to_id))`,
   `CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS feedback (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, idx INTEGER NOT NULL, stars INTEGER, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (user_id, kind, idx))`,
   ...Object.keys(LISTS).flatMap((name) => [
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
@@ -421,6 +422,35 @@ const api = {
     await v.limit(`chat:${v.ip}`, 150, MIN15, 'You’re sending messages too fast. Take a breather.');
     await v.run('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)', u.id, other.id, text.trim(), Date.now());
     return ok({ sent: true });
+  },
+
+  // ---- Reviews & suggestions: one review (1–5 stars) and up to three suggestions per person, all editable ----
+  'GET /api/feedback': async (v) => {
+    const u = await v.mustBeIn();
+    const rows = await v.all('SELECT kind, idx, stars, body FROM feedback WHERE user_id = ?', u.id);
+    const review = rows.find((r) => r.kind === 'review');
+    const suggestions = [0, 1, 2].map((i) => (rows.find((r) => r.kind === 'suggestion' && r.idx === i) || {}).body || '');
+    return ok({ review: review ? { stars: review.stars, body: review.body || '' } : null, suggestions });
+  },
+  'POST /api/review': async (v) => {
+    const u = await v.mustBeIn(), { stars, body } = await readJson(v.req);
+    const s = Math.max(1, Math.min(5, Math.round(Number(stars) || 0)));
+    const text = String(body || '').slice(0, 500).trim();
+    if (text) { const problem = messageProblem(text); if (problem) throw new Problem(400, problem, 'review'); }
+    await v.limit(`fb:${u.id}`, 60, DAY, 'That’s a lot of edits for one day. Come back tomorrow.');
+    await v.run('INSERT INTO feedback (user_id, kind, idx, stars, body, at) VALUES (?, ?, 0, ?, ?, ?) ON CONFLICT(user_id, kind, idx) DO UPDATE SET stars = excluded.stars, body = excluded.body, at = excluded.at', u.id, 'review', s, text, Date.now());
+    return ok({ stars: s, body: text });
+  },
+  'POST /api/suggestion': async (v) => {
+    const u = await v.mustBeIn(), { idx, body } = await readJson(v.req);
+    const i = Math.max(0, Math.min(2, Math.round(Number(idx) || 0)));
+    const text = String(body || '').slice(0, 300).trim();
+    await v.limit(`fb:${u.id}`, 60, DAY, 'That’s a lot of edits for one day. Come back tomorrow.');
+    if (!text) { await v.run('DELETE FROM feedback WHERE user_id = ? AND kind = ? AND idx = ?', u.id, 'suggestion', i); return ok({ idx: i, body: '' }); }
+    const problem = messageProblem(text);
+    if (problem) throw new Problem(400, problem, 'suggestion');
+    await v.run('INSERT INTO feedback (user_id, kind, idx, stars, body, at) VALUES (?, ?, ?, 0, ?, ?) ON CONFLICT(user_id, kind, idx) DO UPDATE SET body = excluded.body, at = excluded.at', u.id, 'suggestion', i, text, Date.now());
+    return ok({ idx: i, body: text });
   },
 
   'POST /api/quiz': async (v) => {

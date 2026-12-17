@@ -50,6 +50,18 @@
   --panel: #161a1e; --field: #283137; --text: #eef3f6; --soft: #b0bcc3; --go: #8fd0e0; --on-go: #0a1a1f; --sheet: #1e2429; --lift: #36424a; --line: #2c353b; }
 [data-theme="royal"] { --top: #1a1230; --mid: #4a2f7a; --low: #d4af37; --orb: #fff4c8; --a: #7d5aa8; --b: #5a3f85; --c: #3a2a5a; --d: #1f1636;
   --panel: #221a3a; --field: #372b58; --text: #fdf6ff; --soft: #cabfe2; --go: #f2c84b; --on-go: #2e2206; --sheet: #2c2248; --lift: #443670; --line: #3a2e60; }
+[data-theme="sakura"] { --top: #2e1f2a; --mid: #8a4a68; --low: #ffb7c8; --orb: #ffe0ea; --a: #b56088; --b: #8a4a68; --c: #5e3450; --d: #341f2c;
+  --panel: #271a24; --field: #3e2a38; --text: #fff0f5; --soft: #d9b8c8; --go: #ff8fb0; --on-go: #3a1020; --sheet: #33222e; --lift: #4e3645; --line: #42303a; }
+[data-theme="coral"] { --top: #2a1a1f; --mid: #b0493f; --low: #ff9a7a; --orb: #ffd9c0; --a: #d06550; --b: #a04a3e; --c: #6e3630; --d: #3a2220;
+  --panel: #2c1d1c; --field: #44302c; --text: #fff2ec; --soft: #d9b5aa; --go: #ff8a5e; --on-go: #351205; --sheet: #382724; --lift: #533c37; --line: #48342f; }
+[data-theme="slate"] { --top: #141820; --mid: #35435c; --low: #8fa8c4; --orb: #e4edf7; --a: #4a5d7a; --b: #374861; --c: #263148; --d: #161d2a;
+  --panel: #1a2029; --field: #2e3a4c; --text: #f0f4fa; --soft: #b4c0d2; --go: #6fb0ef; --on-go: #08182e; --sheet: #232c38; --lift: #3a4759; --line: #313d4e; }
+[data-theme="bubblegum"] { --top: #2a1838; --mid: #8a3a9e; --low: #ff9ad4; --orb: #ffe0f4; --a: #b55ac0; --b: #8a3a9e; --c: #5e2a6e; --d: #341c42;
+  --panel: #241630; --field: #3c2850; --text: #fdf0ff; --soft: #d4b8e0; --go: #ff7ac8; --on-go: #3a0a28; --sheet: #2e1c3e; --lift: #46305e; --line: #3c2a50; }
+[data-theme="harvest"] { --top: #2a2016; --mid: #9a6a28; --low: #f0c25a; --orb: #fff0c0; --a: #c08a38; --b: #946a2c; --c: #614420; --d: #352814;
+  --panel: #2a2018; --field: #42331f; --text: #fff6e4; --soft: #d8c4a0; --go: #f0b43f; --on-go: #2e1e06; --sheet: #352818; --lift: #51402a; --line: #453622; }
+[data-theme="nebula"] { --top: #0d1026; --mid: #3a2a7a; --low: #6ad0c0; --orb: #e0f7ff; --a: #4a4a9a; --b: #353170; --c: #241f4e; --d: #130f2a;
+  --panel: #141130; --field: #2a2654; --text: #f0f0ff; --soft: #b4b0d8; --go: #5fe0c8; --on-go: #062620; --sheet: #1e1a40; --lift: #363066; --line: #2e2a58; }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -249,7 +261,7 @@ details { margin-top: .5rem; } summary { padding: .5rem 0; font-weight: 600; cur
 .pl-cell strong { display: grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem; border-radius: 99px; font-weight: 600; }
 .pl-cell.now strong { background: var(--go); color: var(--on-go); }
 .chips { display: grid; gap: .2rem; }
-.chips span { padding: .05rem .4rem; border-radius: 6px; background: var(--c); color: #2b1811; font-size: .85rem; font-weight: 500; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips span { padding: .05rem .4rem; border-radius: 6px; background: var(--c); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); font-size: .85rem; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips small { padding-left: .3rem; color: var(--soft); font-size: .85rem; }
 .test { --c: #fff0e2; }
 .chips .done { opacity: .5; text-decoration: line-through; }
@@ -497,6 +509,9 @@ html:has(> .home) { overflow: hidden; }
 .camp[data-flame="lime"] { --f1: #7ab800; --f2: #c2f04a; --f3: #f4ffd6; --gl: #b6ef3f; } .camp[data-flame="ice"] { --f1: #3aa6d8; --f2: #8fe0ff; --f3: #eafbff; --gl: #7fd8ff; }
 .camp[data-flame="copper"] { --f1: #b5502a; --f2: #e8954f; --f3: #ffe6c4; --gl: #e68a44; } .camp[data-flame="toxic"] { --f1: #5fae16; --f2: #aef23a; --f3: #eaffc4; --gl: #9ae63f; }
 .camp[data-flame="ultraviolet"] { --f1: #7a1fd4; --f2: #b86cff; --f3: #efe0ff; --gl: #a85aff; }
+.camp[data-flame="amber"] { --f1: #e08a1a; --f2: #ffc24d; --f3: #fff3cf; --gl: #ffb833; } .camp[data-flame="crimson"] { --f1: #a01526; --f2: #e84060; --f3: #ffd0d8; --gl: #e03a55; }
+.camp[data-flame="aqua"] { --f1: #1596b0; --f2: #5fe0e8; --f3: #e0ffff; --gl: #49d8e0; } .camp[data-flame="sunset"] { --f1: #d64f6e; --f2: #ffa65c; --f3: #ffe3c4; --gl: #ff7e6a; }
+.camp[data-flame="plasma"] { --f1: #7a1fc4; --f2: #e24fd0; --f3: #ffe0fb; --gl: #c44ae0; } .camp[data-flame="emerald"] { --f1: #0f8a4a; --f2: #4fe088; --f3: #dfffe8; --gl: #3ad874; }
 .camp[data-flame="rainbow"] .flames, .camp[data-flame="rainbow"] .flicker, .camp[data-flame="rainbow"] .sparks { animation: hue 7s infinite linear; } @keyframes hue { to { filter: hue-rotate(360deg); } }
 .f1 { fill: var(--f1); } .f2 { fill: var(--f2); } .f3 { fill: var(--f3); } .gl { stop-color: var(--gl); } .bl { stop-color: var(--ghost); }
 :root { --blob: #ff9440; } .camp, .mirror, .wisp-svg { --ghost: color-mix(in srgb, var(--blob) 78%, #fff2a6); }
@@ -535,12 +550,12 @@ html:has(> .home) { overflow: hidden; }
 html.sheeting .camp, html.sheeting .home main, html.sheeting .camp-customize,
 :root:has(dialog[open]) .camp, :root:has(dialog[open]) .home main, :root:has(dialog[open]) .camp-customize { display: none; }
 .camp-customize { position: fixed; top: 1.2rem; right: 1.2rem; z-index: 20; display: inline-flex; align-items: center; gap: .5rem; height: 2.8rem; padding: 0 1.1rem; border-radius: 14px; background: var(--go); color: var(--on-go); font-weight: 700; font-size: .95rem; box-shadow: 0 8px 22px rgb(0 0 0 / .25); }
-.camp-customize svg { width: 1.15rem; height: 1.15rem; }
+.camp-customize svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .camp-customize:hover { transform: translateY(-1px); filter: brightness(1.04); }
 @media (max-width: 760px) { .camp-customize span { display: none; } .camp-customize { padding: 0; width: 2.8rem; justify-content: center; top: .8rem; right: .8rem; } }
 /* Stop the scene churning when the window/tab isn't in front */
 html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !important; }
-[data-hat="sprout"] .hat-sprout, [data-hat="beanie"] .hat-beanie, [data-hat="party"] .hat-party, [data-hat="flowers"] .hat-flowers, [data-hat="headphones"] .hat-headphones, [data-hat="cat"] .hat-cat, [data-hat="wizard"] .hat-wizard, [data-hat="cap"] .hat-cap, [data-hat="crown"] .hat-crown, [data-hat="bunny"] .hat-bunny, [data-hat="halo"] .hat-halo, [data-hat="mushroom"] .hat-mushroom, [data-hat="cowboy"] .hat-cowboy, [data-hat="chef"] .hat-chef, [data-hat="tophat"] .hat-tophat, [data-hat="pirate"] .hat-pirate, [data-hat="antlers"] .hat-antlers, [data-hat="grad"] .hat-grad, [data-hat="astro"] .hat-astro, [data-face="freckles"] .face-freckles, [data-face="glasses"] .face-glasses, [data-face="mustache"] .face-mustache, [data-face="shades"] .face-shades, [data-face="whiskers"] .face-whiskers, [data-face="stars"] .face-stars, [data-face="monocle"] .face-monocle, [data-face="patch"] .face-patch, [data-face="hearts"] .face-hearts, [data-face="mask"] .face-mask, [data-neck="bow"] .neck-bow, [data-neck="scarf"] .neck-scarf, [data-neck="medal"] .neck-medal, [data-neck="cape"] .neck-cape, [data-neck="bandana"] .neck-bandana, [data-neck="tie"] .neck-tie, [data-neck="lei"] .neck-lei, [data-neck="pearls"] .neck-pearls, [data-hand="marshmallow"] .hand-marshmallow, [data-hand="book"] .hand-book, [data-hand="lantern"] .hand-lantern, [data-hand="mug"] .hand-mug, [data-hand="balloon"] .hand-balloon, [data-hand="wand"] .hand-wand, [data-hand="pencil"] .hand-pencil, [data-hand="icecream"] .hand-icecream, [data-hand="flower"] .hand-flower, [data-hand="umbrella"] .hand-umbrella, [data-hand="flag"] .hand-flag, [data-hand="guitar"] .hand-guitar, [data-hand="trophy"] .hand-trophy, [data-aura="fireflies"] .aura-fireflies, [data-aura="hearts"] .aura-hearts, [data-aura="sparkles"] .aura-sparkles, [data-aura="rainbow"] .aura-rainbow, [data-aura="bubbles"] .aura-bubbles, [data-aura="leaves"] .aura-leaves, [data-aura="notes"] .aura-notes, [data-aura="bolts"] .aura-bolts, [data-pet="duck"] .pet-duck, [data-pet="frog"] .pet-frog, [data-pet="cat"] .pet-cat, [data-pet="hedgehog"] .pet-hedgehog, [data-pet="bunny"] .pet-bunny, [data-pet="owl"] .pet-owl, [data-pet="fox"] .pet-fox, [data-pet="dragon"] .pet-dragon, [data-decor="flowers"] .decor-flowers, [data-decor="mushrooms"] .decor-mushrooms, [data-decor="lights"] .decor-lights, [data-decor="pumpkins"] .decor-pumpkins, [data-decor="sign"] .decor-sign, [data-decor="snowman"] .decor-snowman, [data-decor="tent"] .decor-tent, [data-sky="clouds"] .sky-clouds, [data-sky="birds"] .sky-birds, [data-sky="snow"] .sky-snow, [data-sky="rain"] .sky-rain, [data-sky="shooting"] .sky-shooting, [data-sky="lanterns"] .sky-lanterns, [data-sky="aurora"] .sky-aurora { display: block; }
+[data-hat="sprout"] .hat-sprout, [data-hat="beanie"] .hat-beanie, [data-hat="party"] .hat-party, [data-hat="flowers"] .hat-flowers, [data-hat="headphones"] .hat-headphones, [data-hat="cat"] .hat-cat, [data-hat="wizard"] .hat-wizard, [data-hat="cap"] .hat-cap, [data-hat="crown"] .hat-crown, [data-hat="bunny"] .hat-bunny, [data-hat="halo"] .hat-halo, [data-hat="mushroom"] .hat-mushroom, [data-hat="cowboy"] .hat-cowboy, [data-hat="chef"] .hat-chef, [data-hat="tophat"] .hat-tophat, [data-hat="pirate"] .hat-pirate, [data-hat="antlers"] .hat-antlers, [data-hat="grad"] .hat-grad, [data-hat="astro"] .hat-astro, [data-face="freckles"] .face-freckles, [data-face="glasses"] .face-glasses, [data-face="mustache"] .face-mustache, [data-face="shades"] .face-shades, [data-face="whiskers"] .face-whiskers, [data-face="stars"] .face-stars, [data-face="monocle"] .face-monocle, [data-face="patch"] .face-patch, [data-face="hearts"] .face-hearts, [data-face="mask"] .face-mask, [data-neck="bow"] .neck-bow, [data-neck="scarf"] .neck-scarf, [data-neck="medal"] .neck-medal, [data-neck="cape"] .neck-cape, [data-neck="bandana"] .neck-bandana, [data-neck="tie"] .neck-tie, [data-neck="lei"] .neck-lei, [data-neck="pearls"] .neck-pearls, [data-hand="marshmallow"] .hand-marshmallow, [data-hand="book"] .hand-book, [data-hand="lantern"] .hand-lantern, [data-hand="mug"] .hand-mug, [data-hand="balloon"] .hand-balloon, [data-hand="wand"] .hand-wand, [data-hand="pencil"] .hand-pencil, [data-hand="icecream"] .hand-icecream, [data-hand="flower"] .hand-flower, [data-hand="umbrella"] .hand-umbrella, [data-hand="flag"] .hand-flag, [data-hand="guitar"] .hand-guitar, [data-hand="trophy"] .hand-trophy, [data-aura="fireflies"] .aura-fireflies, [data-aura="hearts"] .aura-hearts, [data-aura="sparkles"] .aura-sparkles, [data-aura="rainbow"] .aura-rainbow, [data-aura="bubbles"] .aura-bubbles, [data-aura="leaves"] .aura-leaves, [data-aura="notes"] .aura-notes, [data-aura="bolts"] .aura-bolts, [data-pet="duck"] .pet-duck, [data-pet="frog"] .pet-frog, [data-pet="cat"] .pet-cat, [data-pet="hedgehog"] .pet-hedgehog, [data-pet="bunny"] .pet-bunny, [data-pet="owl"] .pet-owl, [data-pet="fox"] .pet-fox, [data-pet="squid"] .pet-squid, [data-pet="penguin"] .pet-penguin, [data-pet="turtle"] .pet-turtle, [data-pet="panda"] .pet-panda, [data-pet="axolotl"] .pet-axolotl, [data-pet="dragon"] .pet-dragon, [data-decor="flowers"] .decor-flowers, [data-decor="mushrooms"] .decor-mushrooms, [data-decor="lights"] .decor-lights, [data-decor="pumpkins"] .decor-pumpkins, [data-decor="sign"] .decor-sign, [data-decor="snowman"] .decor-snowman, [data-decor="tent"] .decor-tent, [data-sky="clouds"] .sky-clouds, [data-sky="birds"] .sky-birds, [data-sky="snow"] .sky-snow, [data-sky="rain"] .sky-rain, [data-sky="shooting"] .sky-shooting, [data-sky="lanterns"] .sky-lanterns, [data-sky="aurora"] .sky-aurora { display: block; }
 .buddy[data-hat]:not([data-hat="none"], [data-hat="halo"], [data-hat="cat"], [data-hat="bunny"], [data-hat="antlers"], [data-hat="astro"]) .wisp { display: none; }
 [data-face="stars"] .eyes, [data-face="stars"] .happy, [data-face="shades"] .eyes, [data-face="shades"] .happy, [data-face="hearts"] .eyes, [data-face="hearts"] .happy { display: none; }
 .aura-bubbles circle, .aura-leaves path, .aura-notes path, .aura-bolts path, .bulb, .aura-fireflies circle, .aura-sparkles path, .aura-hearts path, .twinkle { animation: twinkle 2.6s infinite ease-in-out; } .aura-leaves :nth-child(2n), .aura-notes :nth-child(2n), .aura-bolts :nth-child(2n), .bulb:nth-child(2n), .aura-fireflies :nth-child(2n), .aura-sparkles :nth-child(2n), .aura-hearts :nth-child(2n) { animation-delay: -1.1s; } .aura-fireflies :nth-child(3n), .aura-sparkles :nth-child(3n), .aura-hearts :nth-child(3n) { animation-delay: -1.9s; }
@@ -578,10 +593,30 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 .seal { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2.5px dashed var(--soft); border-radius: 99px; font-style: normal; font-weight: 800; }
 .got .seal { border: 0; background: var(--go); color: var(--on-go); }
 .mirror { border-radius: 20px; background: linear-gradient(var(--mid), var(--low)); } .mirror { position: sticky; top: -1.25rem; z-index: 3; } .mirror svg { display: block; width: 70%; max-height: 14rem; margin: auto; padding-top: .5rem; overflow: hidden; }
-.outfits { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-.outfits button { min-height: 3.2rem; padding: .4rem; border-radius: 13px; background: var(--field); font-weight: 600; line-height: 1.2; }
-.outfits .locked { opacity: .62; } .outfits span { display: block; font-size: .9rem; font-weight: 400; }
+.outfits { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.cos { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: .25rem; border-radius: 14px; background: var(--field); overflow: hidden; transition: transform .12s ease, background .12s ease, box-shadow .12s ease; }
+.cos:hover { transform: translateY(-2px); background: var(--lift); }
+.cos .cos-svg { display: block; width: 100%; height: 100%; }
+.cos.locked .cos-svg { opacity: .45; filter: grayscale(.45); }
+.cos[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--go); background: color-mix(in srgb, var(--go) 15%, var(--field)); }
+.cos-lock { position: absolute; left: .3rem; right: .3rem; bottom: .3rem; display: inline-flex; align-items: center; justify-content: center; gap: .18rem; height: 1.3rem; border-radius: 8px; background: rgb(0 0 0 / .58); color: #fff; font-size: .72rem; font-weight: 800; }
+.cos-lock svg { width: .78rem; height: .78rem; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.cos-theme { display: block; width: 100%; height: 100%; min-height: 3.2rem; border-radius: 10px; background: linear-gradient(150deg, var(--top), var(--mid) 52%, var(--low)); }
+@media (max-width: 560px) { .outfits { grid-template-columns: repeat(3, 1fr); } }
+.cos-svg .cs-drift { animation: csdrift 3.8s ease-in-out infinite alternate; } @keyframes csdrift { to { transform: translateX(8px); } }
+.cos-svg .cs-fall { animation: csfall 2.3s linear infinite; } @keyframes csfall { 0% { transform: translateY(-16px); opacity: 0; } 18%, 82% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
+.cos-svg .cs-rise { animation: csrise 3.4s ease-in-out infinite alternate; } @keyframes csrise { to { transform: translateY(-9px); } }
+.cos-svg .cs-shoot { animation: csshoot 3s ease-in infinite; } @keyframes csshoot { 0%, 55% { opacity: 0; transform: translate(14px, -8px); } 64% { opacity: 1; } 90%, 100% { opacity: 0; transform: translate(-14px, 8px); } }
+.cos-svg .cs-aurora { animation: csaurora 4s ease-in-out infinite alternate; } @keyframes csaurora { from { transform: translateX(-6px); opacity: .5; } to { transform: translateX(6px); opacity: .9; } }
+.cos-svg .cs-twinkle { animation: cstwinkle 1.8s ease-in-out infinite; } @keyframes cstwinkle { 50% { opacity: .35; } }
 .mirror-note { min-height: 1.6rem; margin: .6rem 0; color: var(--soft); text-align: center; }
+.stars { display: flex; gap: .35rem; margin: .4rem 0 1rem; }
+.stars .star { padding: .1rem; background: none; color: var(--line); line-height: 0; transition: transform .1s ease; }
+.stars .star svg { width: 2.5rem; height: 2.5rem; fill: currentColor; stroke: none; }
+.stars .star.on { color: #ffcf40; } .stars .star:hover { transform: scale(1.14); }
+.fb-text { width: 100%; padding: .7rem .8rem; border-radius: 12px; background: var(--field); color: var(--text); caret-color: var(--go); border: 1px solid var(--line); font: inherit; resize: vertical; }
+.fb-row { display: flex; gap: .5rem; align-items: stretch; margin-bottom: .7rem; } .fb-row .fb-text { flex: 1; min-width: 0; } .fb-row .more { flex: none; width: auto; min-width: 5rem; margin: 0; padding: 0 1.1rem; align-self: stretch; }
+.fb-note { min-height: 1.1rem; color: var(--bad); } #fb-review-save { margin-top: .5rem; }
 .tabs { display: flex; gap: .35rem; margin: 0 -1.4rem .9rem; padding: .3rem 1.4rem; overflow-x: auto; scrollbar-width: none; } .tabs button { flex: none; height: 2.4rem; padding: 0 .9rem; border-radius: 99px; background: var(--field); font-weight: 600; } .tabs [aria-pressed="true"] { background: var(--go); color: var(--on-go); }
 #c-nick { margin-top: 1.2rem; }
 .danger { color: var(--bad); } .form-pop .about { margin: -.4rem 0 1rem; }
@@ -590,8 +625,6 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 #gr-form > div { margin-bottom: .75rem; } .trio { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: .5rem; } .trio input, .trio select { padding: 0 .6rem; font-size: 1.0625rem; }
 .subject { margin-top: 1.2rem; } .subject-head { display: flex; justify-content: space-between; align-items: baseline; } .subject-head b { font-size: 1.2rem; font-weight: 700; } .subject-head span { color: var(--soft); }
 .subject ul { padding: 0; list-style: none; } .subject li { display: flex; align-items: center; gap: .7rem; } .subject li b { flex: none; min-width: 3.4rem; font-weight: 700; color: var(--go); } .subject li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .subject li small { color: var(--soft); font-size: .95rem; } .subject li button { flex: none; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 9px; background: none; color: var(--soft); }
-.outfits i { display: block; height: 3rem; margin-bottom: .35rem; border-radius: 9px; background: linear-gradient(var(--top), var(--mid) 55%, var(--low)); }
-.outfits [data-theme] { color: var(--text); } .outfits [aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--go); }
 
 /* Not enough room beside the name: the menu goes under it */
 @media (min-width: 761px) and (max-width: 1700px) { .dock { top: 4.2rem; } .dock.shut { transform: translate(-50%, calc(-100% - 2.6rem)); } .dock-list { border-radius: 22px; } .dock-list button { min-width: 0; padding: 0 clamp(.2rem, .75vw, .6rem); font-size: clamp(.8rem, 1.25vw, .95rem); } .home main { padding-top: 11rem; } #clock { font-size: 4.6rem; } @keyframes dock { from { transform: translate(-50%, -200%); } } }
@@ -857,7 +890,7 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
 </main>
 </div>
 <div class="home" data-view="/home" hidden>
-<button type="button" class="camp-customize" id="camp-customize" aria-label="Customize your camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V20a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4.6 13H4a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H10a1.6 1.6 0 0 0 1-1.5V2a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V8a1.6 1.6 0 0 0 1.5 1H22a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg><span>Customize camp</span></button>
+<button type="button" class="camp-customize" id="camp-customize" aria-label="Customize your camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 13.6 10.4"/><path d="M16 3.5l1.5 2.9 2.9 1.5-2.9 1.5L16 12.3l-1.5-2.9L11.6 7.9l2.9-1.5z"/><path d="M6.5 5.5l.7 1.4 1.4.7-1.4.7-.7 1.4-.7-1.4L4.4 7.6l1.4-.7z"/></svg><span>Customize camp</span></button>
 <main>
   <h1><span id="hello"></span> <span id="name"></span></h1>
   <p id="clock"></p>
@@ -906,6 +939,11 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
       <g class="wear pet-owl"><g class="petmove"><ellipse cx="0" cy="-22" rx="19" ry="23" fill="#8a6242" /><path d="M-16-38l-2-12 12 6zM16-38l2-12-12 6z" fill="#8a6242" /><ellipse cx="0" cy="-14" rx="12" ry="14" fill="#e0c49c" /><circle cx="-8" cy="-31" r="8" fill="#fff" /><circle cx="8" cy="-31" r="8" fill="#fff" /><circle cx="-7" cy="-31" r="4" fill="#2b1811" /><circle cx="-6.1" cy="-32" r="1.4" fill="#fff" /><circle cx="7" cy="-31" r="4" fill="#2b1811" /><circle cx="7.9" cy="-32" r="1.4" fill="#fff" /><path d="M-3-26h6l-3 6z" fill="#ffb03a" /><path d="M-7 0v-3M-3 0v-3M3 0v-3M7 0v-3" fill="none" stroke="#ffb03a" stroke-width="3"/></g></g>
       <g class="wear pet-fox"><g class="petmove"><path d="M16-8Q42-4 36-30Q26-22 18-18z" fill="#f08a3c" class="tail"/><path d="M36-30Q38-18 32-12Q30-22 36-30z" fill="#fff" /><ellipse cx="2" cy="-13" rx="18" ry="14" fill="#f08a3c" /><path d="M-26-40L-20-22Q-8-12 4-22L10-40L-1-34H-15z" fill="#f08a3c" /><path d="M-20-24Q-8-10 4-24Q-2-18-8-25Q-14-18-20-24z" fill="#fff" /><circle cx="-14" cy="-27" r="2.8" fill="#2b1811" /><circle cx="-13.1" cy="-28" r="0.9799999999999999" fill="#fff" /><circle cx="-2" cy="-27" r="2.8" fill="#2b1811" /><circle cx="-1.1" cy="-28" r="0.9799999999999999" fill="#fff" /><circle cx="-8" cy="-18" r="2.6" fill="#2b1811" /><ellipse cx="-6" cy="-1" rx="6" ry="3" fill="#4a2a1a" /><ellipse cx="8" cy="-1" rx="6" ry="3" fill="#4a2a1a" /></g></g>
       <g class="wear pet-dragon"><g class="petmove"><path d="M14-6Q40-2 40-20l6-6-12-2" fill="#5fb8a0" /><path d="M4-22Q22-54 34-40Q30-32 34-26Q22-28 12-16z" fill="#f2b04a" /><ellipse cx="2" cy="-14" rx="19" ry="15" fill="#5fb8a0" /><ellipse cx="-2" cy="-10" rx="11" ry="10" fill="#d5efcf" /><circle cx="-10" cy="-35" r="14" fill="#5fb8a0" /><path d="M-18-47l-3-11 10 5zM-4-47l4-11-10 4z" fill="#f2b04a" /><circle cx="-15" cy="-36" r="2.8" fill="#2b1811" /><circle cx="-14.1" cy="-37" r="0.9799999999999999" fill="#fff" /><circle cx="-4" cy="-36" r="2.8" fill="#2b1811" /><circle cx="-3.1" cy="-37" r="0.9799999999999999" fill="#fff" /><path d="M-14-28q4 4 9 0" fill="none" stroke="#2b1811" stroke-width="2.200"/><ellipse cx="-8" cy="-1" rx="7" ry="3.5" fill="#4a9c86" /><ellipse cx="10" cy="-1" rx="7" ry="3.5" fill="#4a9c86" /></g></g>
+      <g class="wear pet-squid"><g class="petmove"><path d="M-15-12Q-12-5-14 2Q-10-4-9-4Q-8 3-6 3Q-5-4-3-4Q-2 4 0 4Q1-4 3-4Q4 3 6 3Q7-4 9-4Q11 4 14 2Q11-5 15-12z" fill="#5fa3d4"/><path d="M-16-14Q-16-38 0-38Q16-38 16-14Q0-7-16-14z" fill="#6fb0de"/><circle cx="-6" cy="-20" r="4.5" fill="#fff"/><circle cx="7" cy="-20" r="4.5" fill="#fff"/><circle cx="-5" cy="-19" r="2.4" fill="#2b1811"/><circle cx="8" cy="-19" r="2.4" fill="#2b1811"/><circle cx="-4" cy="-20" r="1" fill="#fff"/><circle cx="9" cy="-20" r="1" fill="#fff"/><path d="M-3-11q3 3 6 0" fill="none" stroke="#2b1811" stroke-width="2"/><ellipse cx="-9" cy="-28" rx="3.5" ry="2.2" fill="#a6cff0"/></g></g>
+      <g class="wear pet-penguin"><g class="petmove"><ellipse cx="0" cy="-16" rx="16" ry="19" fill="#2f3542"/><ellipse cx="0" cy="-13" rx="10" ry="14" fill="#f4f6fb"/><path d="M-16-18Q-24-12-18-2Q-12-6-14-16z" fill="#2f3542"/><path d="M16-18Q24-12 18-2Q12-6 14-16z" fill="#2f3542"/><circle cx="-5" cy="-26" r="2.6" fill="#2b1811"/><circle cx="5" cy="-26" r="2.6" fill="#2b1811"/><circle cx="-4.2" cy="-27" r="0.9" fill="#fff"/><circle cx="5.8" cy="-27" r="0.9" fill="#fff"/><path d="M-3-22l3 3 3-3z" fill="#ff9f2e"/><path d="M-6-2l-3 2M6-2l3 2" stroke="#ff9f2e" stroke-width="3" stroke-linecap="round"/></g></g>
+      <g class="wear pet-turtle"><g class="petmove"><ellipse cx="0" cy="-2" rx="6" ry="3" fill="#6a9e52"/><path d="M-20-6Q-20-24 0-24Q20-24 20-6Q0 2-20-6z" fill="#5f9a44"/><path d="M-10-8l-4-8M0-10v-10M10-8l4-8M-14-4h-5M14-4h5" stroke="#4a7d35" stroke-width="3" stroke-linecap="round"/><path d="M0-22l-7 5 3 8h8l3-8z" fill="#7ab85c"/><ellipse cx="18" cy="-12" rx="7" ry="6" fill="#8bc47a"/><circle cx="20" cy="-14" r="2" fill="#2b1811"/></g></g>
+      <g class="wear pet-panda"><g class="petmove"><ellipse cx="0" cy="-12" rx="15" ry="14" fill="#f4f6fb"/><circle cx="-13" cy="-26" r="7" fill="#2f3542"/><circle cx="13" cy="-26" r="7" fill="#2f3542"/><circle cx="0" cy="-20" r="14" fill="#f4f6fb"/><ellipse cx="-6" cy="-21" rx="4.5" ry="5.5" fill="#2f3542" transform="rotate(-18 -6 -21)"/><ellipse cx="6" cy="-21" rx="4.5" ry="5.5" fill="#2f3542" transform="rotate(18 6 -21)"/><circle cx="-6" cy="-20" r="2.3" fill="#fff"/><circle cx="6" cy="-20" r="2.3" fill="#fff"/><circle cx="0" cy="-13" r="2.2" fill="#2f3542"/><path d="M-3-9q3 3 6 0" fill="none" stroke="#2f3542" stroke-width="2"/></g></g>
+      <g class="wear pet-axolotl"><g class="petmove"><path d="M14-6Q34-4 32-20" fill="none" stroke="#f3a8c6" stroke-width="6" class="tail"/><ellipse cx="0" cy="-12" rx="17" ry="13" fill="#f7b8d0"/><g stroke="#ef8fb8" stroke-width="4" stroke-linecap="round"><path d="M-14-22q-6-4-10-1M-15-16q-7-1-11 3M14-22q6-4 10-1M15-16q7-1 11 3"/></g><circle cx="-7" cy="-14" r="2.4" fill="#2b1811"/><circle cx="7" cy="-14" r="2.4" fill="#2b1811"/><path d="M-4-7q4 3 8 0" fill="none" stroke="#d96a99" stroke-width="2"/><circle cx="-10" cy="-9" r="2.4" fill="#ffc8dd"/><circle cx="10" cy="-9" r="2.4" fill="#ffc8dd"/></g></g>
   </g>
   <g class="buddy" id="buddy" tabindex="0" role="button" aria-label="Say hi to your ghost">
     <ellipse class="shadow" cx="196" cy="285" rx="52" ry="7"/>
@@ -1015,7 +1053,7 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
     <button type="button" class="side-item" data-sheet="admin" id="admin-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></svg><span>Admin</span></button>
   </div>
   <div class="side-foot">
-    <button type="button" class="side-mini" data-sheet="qna" aria-label="Q&amp;A and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 .9-1 1.7M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></button>
+    <button type="button" class="side-mini" data-sheet="feedback" aria-label="Reviews and suggestions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.6 5.5 6 .7-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L4 9.4l6-.7z"/></svg></button>
     <button type="button" class="side-mini sound" id="sound" aria-pressed="true" aria-label="Campfire and music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h4l5 4v-13l-5 4z"/><path class="waves" d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button>
     <button type="button" class="side-mini" id="logout" aria-label="Log out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/></svg></button>
     <button type="button" class="dock-handle" id="dock-handle" aria-controls="dock-list" aria-expanded="true" aria-label="Menu" hidden></button>
@@ -1076,6 +1114,23 @@ html.scene-rest .camp, html.scene-rest .camp * { animation-play-state: paused !i
       <p class="note" data-for="message" aria-live="polite"></p>
     </div>
   </div>
+</dialog>
+<dialog class="sheet" id="feedback" aria-labelledby="feedback-t">
+  <div class="sheet-top"><h2 id="feedback-t">Reviews &amp; suggestions</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tabs" id="fb-tabs"><button type="button" value="review" aria-pressed="true">Review</button><button type="button" value="suggest" aria-pressed="false">Suggestions</button></div>
+  <div id="fb-review">
+    <p class="hint">How is Igni so far? Leave a rating and a few words — you can change it whenever you like.</p>
+    <div class="stars" id="fb-stars" role="radiogroup" aria-label="Rating"></div>
+    <textarea id="fb-review-text" class="fb-text" maxlength="500" rows="4" placeholder="What do you like? What could be better?"></textarea>
+    <p class="hint fb-note" id="fb-review-note" aria-live="polite"></p>
+    <button type="button" class="go" id="fb-review-save">Save review</button>
+  </div>
+  <div id="fb-suggest" hidden>
+    <p class="hint">Got ideas for Igni? Leave up to three. Edit or clear them anytime.</p>
+    <div id="fb-suggest-list"></div>
+    <p class="hint fb-note" id="fb-suggest-note" aria-live="polite"></p>
+  </div>
+  <button type="button" class="more" data-sheet="qna">Q&amp;A &amp; credits</button>
 </dialog>
 <dialog class="sheet" id="qna" aria-labelledby="qna-t">
   <div class="sheet-top"><h2 id="qna-t">Q&amp;A</h2><button type="button" class="icon-btn" data-shut aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -1413,7 +1468,7 @@ function readySound() {
   } catch { /* no sound on this device */ }
 }
 function notes(list, type, loud) {
-  if (!audio) return;
+  if (!audio || window.sfxMuted) return; // the mute button silences every interface sound too
   for (const [pitch, wait, long] of list) {
     const start = audio.currentTime + .02 + wait;
     const note = audio.createOscillator(), volume = audio.createGain();
@@ -1434,7 +1489,7 @@ const softDing = () => notes([[784, 0, .4]], 'sine', .18); // partly right
 const hoverTick = () => notes([[2300, 0, .02]], 'square', .01); // a tiny click when the pointer lands on something
 const clickTick = () => notes([[1500, 0, .035], [1950, .018, .05]], 'square', .03); // a soft click when you open a page
 function woosh() { // a short airy sweep when a panel slides in
-  if (!audio) return;
+  if (!audio || window.sfxMuted) return;
   const t = audio.currentTime + .01, src = audio.createBufferSource(), g = audio.createGain(), bp = audio.createBiquadFilter();
   const buf = audio.createBuffer(1, Math.floor(audio.sampleRate * .35), audio.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
@@ -3593,6 +3648,7 @@ async function ensureAchv() { if (!achvData) { try { achvData = (await ask('/api
 async function openHome() {
   const me = await (await fetch('/api/me')).json();
   if (!me.username) return go('/', true);
+  setActive(ghostTab); // back at camp — highlight Camp, drop any leftover page/sheet highlight
   username = me.username;
   nameSpot.textContent = me.nickname || username;
   if (me.admin) $('admin-btn').hidden = false; // only the admin account sees this
@@ -3664,6 +3720,7 @@ function wear() {
   document.documentElement.style.setProperty('--blob', style.blob);
   dress(buddy, style);
   $('sound').setAttribute('aria-pressed', style.sound);
+  window.sfxMuted = !style.sound; // mute covers clicks and every other interface sound, not just the campfire
   camp.set(style.fire, style.music);
 }
 let styleTimer;
@@ -3695,8 +3752,7 @@ function slideDock(open) {
 $('dock-handle').addEventListener('click', () => slideDock(dock.classList.contains('shut')));
 try { if (localStorage.getItem('drsn-dock') === 'shut') slideDock(false); } catch { /* storage is off */ }
 async function leaveHome(b, path) {
-  camp.stop();
-  try { clickTick(); } catch { /* no sound yet */ } // soft click as the page changes
+  try { clickTick(); } catch { /* no sound yet */ } // soft click as the page changes; music keeps playing across pages
   if (styleTimer) await keepStyle();
   await tween(b, [{}, { opacity: 0, transform: 'translateY(24px) scale(1.15)' }], 200, 'ease-in');
   go(path);
@@ -3799,15 +3855,99 @@ function drawAchievements() {
 $('a-search').addEventListener('input', () => { if (achvData) drawAchievements(); });
 let styled = false, tab = 'blob', trial = null; // trial: something locked you're only trying on
 const firstStyle = () => { if (!styled) { styled = true; track('style'); } };
-function mirror() {
+// ---- Little preview tiles for the customize picker ----
+const fmtE = (n) => (n >= 1000 ? +(n / 1000).toFixed(n % 1000 ? 1 : 0) + 'k' : '' + n);
+const lockBadge = (need) => { const s = el('span', 'cos-lock'); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5.5 10h13v10h-13z"/></svg>${fmtE(need)}`; return s; };
+const noneIcon = '<g fill="none" stroke="#9a94a8" stroke-width="3" stroke-linecap="round" opacity=".55"><circle cx="36" cy="24" r="13"/><path d="M27 33 45 15"/></g>';
+const flower = (x, y, c, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 11V1" stroke="#5f9a58" stroke-width="2.6"/><g fill="${c}"><circle cx="0" cy="-3.5" r="3.2"/><circle cx="3.3" cy="-1" r="3.2"/><circle cx="-3.3" cy="-1" r="3.2"/><circle cx="2" cy="3" r="3.2"/><circle cx="-2" cy="3" r="3.2"/></g><circle r="2.2" fill="#ffd24d"/></g>`;
+const mushroom = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-3" y="-8" width="6" height="10" rx="3" fill="#f4e6d4"/><path d="M-10-7C-9-19 9-19 10-7Q0-3-10-7z" fill="#d9433f"/><circle cx="-3.5" cy="-11" r="1.8" fill="#fff6ea"/><circle cx="3" cy="-12" r="1.5" fill="#fff6ea"/></g>`;
+const SKY_MINI = {
+  none: '<g opacity=".7"><circle cx="36" cy="24" r="8" fill="#ffe0a0"/><g stroke="#ffe0a0" stroke-width="2.4" stroke-linecap="round"><path d="M36 8v5M36 35v5M17 24h5M50 24h5M23 11l3.5 3.5M46 37l-3.5-3.5M46 11l-3.5 3.5M23 37l3.5-3.5"/></g></g>',
+  clouds: '<g fill="#eef3fc"><path class="cs-drift" d="M12 32a5 5 0 0 1 1-10 7 7 0 0 1 13-2 5 5 0 0 1 2 10z"/><path class="cs-drift" style="animation-delay:-2.2s" opacity=".8" d="M40 36a4 4 0 0 1 1-8 6 6 0 0 1 11-2 4 4 0 0 1 1 8z"/></g>',
+  birds: '<g fill="none" stroke="#46516d" stroke-width="2.4" stroke-linecap="round"><path class="cs-drift" d="M9 23q4-5 8 0q4-5 8 0"/><path class="cs-drift" style="animation-delay:-1.6s" d="M33 31q4-5 8 0q4-5 8 0"/><path class="cs-drift" style="animation-delay:-3.1s" d="M45 16q3-4 6 0q3-4 6 0"/></g>',
+  snow: '<g fill="#fff">' + [10, 22, 34, 46, 58, 16, 28, 40, 52, 64].map((x, i) => `<circle class="cs-fall" style="animation-delay:-${(i * 0.42).toFixed(2)}s" cx="${x}" cy="10" r="${i % 3 ? 2 : 2.6}"/>`).join('') + '</g>',
+  rain: '<g stroke="#bfe0ff" stroke-width="2.3" stroke-linecap="round" opacity=".85">' + [10, 20, 30, 40, 50, 60, 15, 35, 55].map((x, i) => `<path class="cs-fall" style="animation-delay:-${(i * 0.22).toFixed(2)}s" d="M${x} 8l-2 7"/>`).join('') + '</g>',
+  shooting: '<g class="cs-shoot"><path d="M18 12 32 6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="12" r="2.6" fill="#fff"/></g><circle cx="50" cy="28" r="1.3" fill="#fff" opacity=".7"/><circle cx="40" cy="36" r="1" fill="#fff" opacity=".6"/>',
+  lanterns: '<g fill="#ffb24a">' + [[22, 36], [44, 32], [33, 42]].map(([x, y], i) => `<g class="cs-rise" style="animation-delay:-${i * 1.3}s"><path d="M${x - 5} ${y - 6}Q${x} ${y - 10} ${x + 5} ${y - 6}L${x + 4} ${y + 4}h-8z"/><rect x="${x - 3}" y="${y + 1}" width="6" height="3" fill="#fff0b0"/></g>`).join('') + '</g>',
+  aurora: '<g><path class="cs-aurora" d="M4 22q16-11 32 0t32 0v7q-16-9-32 0t-32 0z" fill="#7cf5b8" opacity=".5"/><path class="cs-aurora" style="animation-delay:-2s" d="M4 29q16-11 32 0t32 0v6q-16-9-32 0t-32 0z" fill="#86c8ff" opacity=".45"/></g>',
+};
+const DECOR_MINI = {
+  none: '<path d="M14 40h44" stroke="#5f9a58" stroke-width="2.5" stroke-linecap="round" opacity=".4"/>',
+  flowers: '<g>' + flower(20, 30, '#ff9fb8') + flower(36, 32, '#fff4ec', 0.85) + flower(52, 30, '#b9a5f0', 0.95) + '</g>',
+  mushrooms: '<g>' + mushroom(24, 34, 1.1) + mushroom(46, 36, 0.85) + '</g>',
+  lights: '<g><path d="M8 16Q36 34 64 16" fill="none" stroke="#2b1d1a" stroke-width="2"/>' + [[12, 20], [22, 26], [32, 29], [42, 29], [52, 26], [62, 20]].map(([x, y], i) => `<circle class="cs-twinkle" style="animation-delay:-${i * 0.4}s" cx="${x}" cy="${y}" r="3" fill="${['#ffd24d', '#ff8fa5', '#8fd0ff'][i % 3]}"/>`).join('') + '</g>',
+  pumpkins: '<g transform="translate(36 30)"><ellipse cx="-6" cy="0" rx="8" ry="9" fill="#e8812e"/><ellipse cx="6" cy="0" rx="8" ry="9" fill="#e8812e"/><ellipse cx="0" cy="0" rx="7.5" ry="10" fill="#f59a3f"/><path d="M0-10q0-4 4-5" fill="none" stroke="#5a7a38" stroke-width="3"/></g>',
+  lights2: '',
+  sign: '<g><rect x="33" y="20" width="5" height="22" rx="2" fill="#6e4330"/><path d="M18 16h22l7 7-7 7H18z" fill="#9a6a44" stroke="#6e4330" stroke-width="2.5"/></g>',
+  snowman: '<g><circle cx="36" cy="34" r="10" fill="#f6f8ff"/><circle cx="36" cy="19" r="7" fill="#f6f8ff"/><circle cx="33" cy="18" r="1.2" fill="#2b1811"/><circle cx="39" cy="18" r="1.2" fill="#2b1811"/><path d="M36 20l-6 2 6 1.5z" fill="#ff8f2e"/><path d="M26 11h10v5H25z" fill="#2c2735"/></g>',
+  tent: '<g><path d="M14 40 36 12 58 40z" fill="#3f8f78"/><path d="M36 12 58 40H48z" fill="#2f6f5d"/><path d="M28 40 36 22 44 40z" fill="#1e2b2b"/></g>',
+};
+function cosPreview(slot, id) {
+  if (slot === 'theme') { const i = el('i', 'cos-theme'); i.dataset.theme = id; return i; }
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'cos-svg');
+  if (ON_GHOST.includes(slot)) {
+    svg.setAttribute('viewBox', '120 60 160 184');
+    svg.style.cssText = `--blob:${style.blob};--ghost:color-mix(in srgb, ${style.blob} 78%, #fff2a6)`;
+    const g = buddy.cloneNode(true);
+    ['id', 'tabindex', 'role', 'aria-label'].forEach((a) => g.removeAttribute(a));
+    g.classList.remove('waving');
+    g.querySelectorAll('.hi, #hi').forEach((e) => e.remove());
+    dress(g, { hat: 'none', face: 'none', neck: 'none', hand: 'none', aura: 'none', [slot]: id });
+    svg.append(g);
+    return svg;
+  }
+  if (slot === 'pet') {
+    if (id === 'none') { svg.setAttribute('viewBox', '0 0 72 48'); svg.innerHTML = noneIcon; return svg; }
+    svg.setAttribute('viewBox', '-36 -66 74 76');
+    const src = scene.querySelector('.pet-' + id);
+    if (src) { const g = src.cloneNode(true); g.classList.remove('wear'); svg.append(g); }
+    return svg;
+  }
+  if (slot === 'flame') {
+    svg.setAttribute('viewBox', '332 108 116 168');
+    const [f1, f2, f3, gl] = FLAMES[id] || FLAMES.orange;
+    svg.style.cssText = `--f1:${f1};--f2:${f2};--f3:${f3};--gl:${gl}`;
+    if (id === 'rainbow') svg.classList.add('flame-rainbow');
+    const g = $('flames').cloneNode(true); g.removeAttribute('id');
+    svg.append(g);
+    return svg;
+  }
+  svg.setAttribute('viewBox', '0 0 72 48');
+  svg.innerHTML = (slot === 'sky' ? SKY_MINI : DECOR_MINI)[id] || '';
+  return svg;
+}
+// The top preview: just the ghost for worn items, the whole campfire scene for Fire and Theme
+function mirror(look) {
+  const s = look || style;
+  const m = $('mirror');
+  if (tab === 'flame' || tab === 'theme') {
+    const svg = scene.cloneNode(true);
+    ['class', 'aria-label', 'role'].forEach((a) => svg.removeAttribute(a));
+    svg.setAttribute('viewBox', '112 52 404 268');
+    svg.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+    for (const k of IN_CAMP) svg.dataset[k] = s[k];
+    const bud = svg.querySelector('.buddy');
+    ['id', 'tabindex', 'role', 'aria-label'].forEach((a) => bud.removeAttribute(a));
+    bud.querySelectorAll('.hi, #hi').forEach((e) => e.remove());
+    dress(bud, s);
+    const [f1, f2, f3, gl] = FLAMES[s.flame] || FLAMES.orange;
+    svg.style.cssText = `--blob:${s.blob};--ghost:color-mix(in srgb, ${s.blob} 78%, #fff2a6);--f1:${f1};--f2:${f2};--f3:${f3};--gl:${gl}`;
+    svg.classList.toggle('flame-rainbow', s.flame === 'rainbow');
+    m.replaceChildren(svg);
+    return;
+  }
   const copy = buddy.cloneNode(true);
   for (const a of ['id', 'tabindex', 'role']) copy.removeAttribute(a);
   copy.classList.remove('waving');
-  $('mirror').innerHTML = '<svg viewBox="70 14 290 284"></svg>';
-  $('mirror').firstElementChild.append(copy);
+  copy.querySelectorAll('.hi, #hi').forEach((e) => e.remove());
+  dress(copy, s);
+  m.innerHTML = '<svg viewBox="70 14 290 284"></svg>';
+  m.firstElementChild.append(copy);
 }
 function customize() {
-  mirror();
+  mirror(trial || style);
   const pick = (box, test) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', test(b)));
   pick($('c-tabs'), (b) => b.value === tab);
   for (const k of ['blob', 'sound']) $(`c-${k}`).hidden = tab !== k;
@@ -3815,18 +3955,21 @@ function customize() {
   const next = Object.values(profile.items).flat().filter((i) => i.need > profile.embers).sort((a, b) => a.need - b.need)[0];
   const tell = (text) => { $('c-note').textContent = text; };
   tell(next ? `You have ${profile.embers} embers. ${next.name} unlocks at ${next.need}.` : `You have ${profile.embers} embers and unlocked everything!`);
-  if (tab === 'blob') colorRow($('c-blob'), 'c-blob', 'Ghost colour', () => style.blob, (c) => { change({ blob: c }); firstStyle(); }, ['#ff9440', '#ffc14d', '#ff7a6b', '#f08cb4', '#b394e8', '#7fb2ee', '#6cc9b4', '#a4cc6a', '#f4f1ff', '#8d8a9c']);
+  if (tab === 'blob') colorRow($('c-blob'), 'c-blob', 'Ghost colour', () => style.blob, (c) => { change({ blob: c }); firstStyle(); }, ['#ff9440', '#ffc14d', '#ffd84d', '#ff7a6b', '#ff6b9d', '#f08cb4', '#c77dff', '#b394e8', '#8a7bf0', '#7fb2ee', '#5fd0ff', '#6cc9b4', '#3fd9c0', '#a4cc6a', '#6fd47a', '#f4f1ff', '#ffd1a8', '#c0b7a8', '#8d8a9c', '#5b6b8c']);
   if (SLOTS.includes(tab)) $('c-items').replaceChildren(...profile.items[tab].map((o) => {
-    const b = el('button', o.need > profile.embers ? 'locked' : '', o.name), locked = o.need > profile.embers;
-    if (tab === 'theme') { b.dataset.theme = o.id; b.prepend(el('i')); }
+    const locked = o.need > profile.embers;
+    const b = el('button', 'cos' + (locked ? ' locked' : ''));
+    b.title = o.name; // hover shows the name — the tile itself stays clean
+    b.setAttribute('aria-label', locked ? `${o.name} — ${o.need} embers to unlock` : o.name);
+    b.append(cosPreview(tab, o.id));
+    if (locked) b.append(lockBadge(o.need));
     b.setAttribute('aria-pressed', style[tab] === o.id);
-    b.append(el('span', '', locked ? `${o.need} embers` : 'Unlocked'));
     b.addEventListener('click', () => {
-      const copy = $('mirror').querySelector('.buddy');
-      trial = locked ? { ...style, [tab]: o.id } : null; // you can always try things on
-      dress(copy, { ...style, [tab]: o.id });
-      setUp({ ...style, [tab]: o.id });
-      tween($('mirror').firstElementChild, [{ transform: 'scale(1)' }, { transform: 'scale(1.08) rotate(-3deg)' }, { transform: 'scale(1)' }], 350, 'ease-out');
+      const look = { ...style, [tab]: o.id };
+      trial = locked ? look : null; // you can always try things on
+      setUp(look);
+      mirror(look);
+      tween($('mirror').firstElementChild, [{ transform: 'scale(1)' }, { transform: 'scale(1.06) rotate(-2deg)' }, { transform: 'scale(1)' }], 350, 'ease-out');
       if (locked) return tell(`${o.name}: ${o.need - profile.embers} more embers to go. Missions and achievements get you there.`);
       change({ [tab]: o.id });
       firstStyle();
@@ -3838,7 +3981,7 @@ function customize() {
   $('c-fire').value = style.fire;
   $('c-music').value = style.music;
   wear();
-  if (trial) { dress($('mirror').querySelector('.buddy'), trial); setUp(trial); }
+  if (trial) setUp(trial); // keep the tried-on fire/theme showing in the scene
 }
 $('c-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.value; trial = null; customize(); b.scrollIntoView({ block: 'nearest', inline: 'center' }); } });
 $('customize').addEventListener('close', () => { trial = null; wear(); }); // take off what you only tried on
@@ -3854,6 +3997,7 @@ async function openSheet(id) {
   if (id === 'friends') { openFriends(); return slideOpen($('friends')); }
   if (id === 'teams') { openTeams(); return slideOpen($('teams')); }
   if (id === 'achievements') { await ensureAchv(); $('a-search').value = ''; drawAchievements(); return slideOpen($('achievements')); }
+  if (id === 'feedback') { openFeedback(); return slideOpen($('feedback')); }
   if (id === 'qna') return slideOpen($('qna'));
   if (id === 'account') { loadAccount(); return slideOpen($('account')); }
   if (id === 'admin') { adminUsers = null; $('admin-search').value = ''; loadAdmin(); return slideOpen($('admin')); }
@@ -3874,6 +4018,56 @@ document.querySelectorAll('dialog.sheet').forEach((s) => s.addEventListener('clo
 // Rest the scene's animations while the window/tab is in the background
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('scene-rest', document.hidden));
 $('camp-customize').addEventListener('click', () => openSheet('customize')); // top-right button to customize the camp
+
+// ---- Reviews & suggestions: one review (1–5 stars) and up to three suggestions, all editable ----
+let fbStars = 0;
+const savedTick = (btn, orig) => { btn.textContent = 'Saved ✓'; btn.disabled = false; setTimeout(() => { if (btn.textContent === 'Saved ✓') btn.textContent = orig; }, 1400); };
+const starIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.6 5.5 6 .7-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L4 9.4l6-.7z"/></svg>';
+function drawStars() {
+  $('fb-stars').replaceChildren(...[1, 2, 3, 4, 5].map((n) => {
+    const b = el('button', 'star' + (n <= fbStars ? ' on' : ''));
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', n === fbStars); b.setAttribute('aria-label', `${n} star${n > 1 ? 's' : ''}`);
+    b.innerHTML = starIcon;
+    b.addEventListener('click', () => { fbStars = n; drawStars(); });
+    return b;
+  }));
+}
+function fbTab(which) {
+  $('fb-tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.value === which));
+  $('fb-review').hidden = which !== 'review';
+  $('fb-suggest').hidden = which !== 'suggest';
+}
+async function openFeedback() {
+  fbTab('review');
+  fbStars = 0;
+  $('fb-review-text').value = ''; $('fb-review-note').textContent = ''; $('fb-suggest-note').textContent = '';
+  drawStars();
+  $('fb-suggest-list').replaceChildren(el('p', 'board-load', 'Loading…'));
+  let data;
+  try { data = await ask('/api/feedback'); }
+  catch { return $('fb-suggest-list').replaceChildren(el('p', 'board-load', 'This shows once you’re online.')); }
+  if (data.review) { fbStars = data.review.stars || 0; $('fb-review-text').value = data.review.body || ''; drawStars(); }
+  $('fb-suggest-list').replaceChildren(...[0, 1, 2].map((i) => {
+    const wrap = el('div', 'fb-row');
+    const t = el('textarea', 'fb-text'); t.rows = 2; t.maxLength = 300; t.placeholder = `Suggestion ${i + 1}`; t.value = data.suggestions[i] || '';
+    const save = el('button', 'more', 'Save');
+    save.addEventListener('click', async () => {
+      save.disabled = true; $('fb-suggest-note').textContent = '';
+      try { const r = await ask('/api/suggestion', { idx: i, body: t.value }); t.value = r.body; savedTick(save, 'Save'); }
+      catch (err) { save.disabled = false; $('fb-suggest-note').textContent = errorText(err); }
+    });
+    wrap.append(t, save);
+    return wrap;
+  }));
+}
+$('fb-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) fbTab(b.value); });
+$('fb-review-save').addEventListener('click', async () => {
+  const btn = $('fb-review-save'); $('fb-review-note').textContent = '';
+  if (!fbStars) { $('fb-review-note').textContent = 'Pick a star rating first.'; return; }
+  btn.disabled = true;
+  try { await ask('/api/review', { stars: fbStars, body: $('fb-review-text').value }); savedTick(btn, 'Save review'); }
+  catch (err) { btn.disabled = false; $('fb-review-note').textContent = errorText(err); }
+});
 
 // Tapping a "you earned this!" pop-up opens the right sheet and points out the one you got.
 async function openEarned(kind, title) {
@@ -4064,6 +4258,9 @@ const FLAMES = {
   lime: ['#7ab800', '#c2f04a', '#f4ffd6', '#b6ef3f'], ice: ['#3aa6d8', '#8fe0ff', '#eafbff', '#7fd8ff'],
   copper: ['#b5502a', '#e8954f', '#ffe6c4', '#e68a44'], toxic: ['#5fae16', '#aef23a', '#eaffc4', '#9ae63f'],
   ultraviolet: ['#7a1fd4', '#b86cff', '#efe0ff', '#a85aff'],
+  amber: ['#e08a1a', '#ffc24d', '#fff3cf', '#ffb833'], crimson: ['#a01526', '#e84060', '#ffd0d8', '#e03a55'],
+  aqua: ['#1596b0', '#5fe0e8', '#e0ffff', '#49d8e0'], sunset: ['#d64f6e', '#ffa65c', '#ffe3c4', '#ff7e6a'],
+  plasma: ['#7a1fc4', '#e24fd0', '#ffe0fb', '#c44ae0'], emerald: ['#0f8a4a', '#4fe088', '#dfffe8', '#3ad874'],
 };
 // Just this player's ghost, wearing their cosmetics (hat, face, neck, hand, aura). No scene, no fire.
 function wispScene(style) {
