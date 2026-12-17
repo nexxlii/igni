@@ -1,7 +1,7 @@
 // Checks everything before it is saved, and writes and reads the AI quiz.
 // Times are "HH:MM", dates "YYYY-MM-DD", days 1 (Monday) to 7.
 const bad = (field, error) => ({ field, error });
-const oneLine = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
+const oneLine = (v) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().replace(/\s+/g, ' ') : '');
 const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function isDate(v) {
   const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`);

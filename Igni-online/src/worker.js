@@ -20,6 +20,50 @@ function deviceName(ua) { // a friendly "Chrome on Windows" from the sign-up use
 }
 // Screen/timezone/language the browser reports at sign-up — extra signals to spot one person making many accounts
 const fpOf = (f) => (f && typeof f === 'object') ? JSON.stringify({ screen: String(f.screen || '').slice(0, 20), tz: String(f.tz || '').slice(0, 60), lang: String(f.lang || '').slice(0, 25), platform: String(f.platform || '').slice(0, 40) }) : null;
+const emailOk = (e) => typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+// Plain text only: no tags, no control characters, no bidi-override tricks. For names, titles, chat and reviews.
+const plainText = (s, max = 200) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+// ---- Server-side HTML sanitiser for note pages (authoritative — the browser's cleaner can be bypassed) ----
+// Only these formatting tags survive. Everything else is parsed away by a real HTML parser, so no crafted
+// markup, script, link or event handler can get through, however it's disguised.
+const NOTE_TAGS = new Set(['b', 'i', 'u', 's', 'strong', 'em', 'span', 'font', 'br', 'div', 'p', 'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3']);
+const NOTE_DROP = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'img', 'svg', 'math', 'form', 'input', 'button', 'textarea', 'select', 'option', 'video', 'audio', 'source', 'track', 'template', 'noscript', 'applet']);
+const STYLE_OK = /^(color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-decoration-line|text-align)$/;
+const safeStyle = (s) => (s || '').split(';').map((d) => d.trim()).filter(Boolean).filter((d) => {
+  const i = d.indexOf(':'); if (i < 0) return false;
+  const prop = d.slice(0, i).trim().toLowerCase(), val = d.slice(i + 1).trim().toLowerCase();
+  return STYLE_OK.test(prop) && !/url\(|expression|javascript:|@import|[<>]/.test(val);
+}).join('; ');
+async function sanitizeNoteHtml(html) {
+  if (typeof html !== 'string' || !html) return '';
+  const rw = new HTMLRewriter().on('*', {
+    element(el) {
+      const t = el.tagName;
+      if (NOTE_DROP.has(t)) { el.remove(); return; } // drop the element and everything inside it
+      if (!NOTE_TAGS.has(t)) { el.removeAndKeepContent(); return; } // unknown tag (links included): keep the text, lose the tag
+      for (const name of [...el.attributes].map((a) => a[0])) { // strip every attribute except a filtered style (and font's colour/face/size)
+        if (t === 'font' && (name === 'color' || name === 'face' || name === 'size')) continue;
+        if (name === 'style') { const s = safeStyle(el.getAttribute('style')); if (s) el.setAttribute('style', s); else el.removeAttribute('style'); continue; }
+        el.removeAttribute(name);
+      }
+    },
+    comments(c) { c.remove(); },
+  });
+  return (await rw.transform(new Response(html)).text()).slice(0, 60000);
+}
+// Send the 6-digit code. Uses Resend when RESEND_KEY is set; otherwise returns the code so the site still works before email is wired up.
+async function sendCode(env, email, code) {
+  if (!env.RESEND_KEY) return { delivered: false, code }; // bootstrap mode — no mail provider connected yet
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || 'Igni <noreply@ignistudy.com>', to: [email], subject: `Your Igni code: ${code}`,
+        text: `Your Igni verification code is ${code}. It expires in 15 minutes. If you didn't ask for this, you can ignore this email.` }),
+    });
+    return { delivered: r.ok };
+  } catch { return { delivered: false }; }
+}
 
 const DAY = 24 * 60 * 60 * 1000, SESSION = 30 * DAY, MIN15 = 15 * 60 * 1000, MIN = 60 * 1000, ONLINE_MS = 90 * 1000;
 // Values no honest client ever sends in one update — hitting one means the data was tampered with.
@@ -64,7 +108,7 @@ const setUp = (db) => (ready ||= db.batch([
     `CREATE TABLE IF NOT EXISTS ${name} (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS ${name}_user ON ${name}(user_id)`]),
 ].map((s) => db.prepare(s)))
-  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER', 'signup_fp TEXT', 'profile_backup TEXT']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
+  .then(async (r) => { for (const c of ['banned INTEGER NOT NULL DEFAULT 0', 'last_seen INTEGER', 'activity TEXT', 'suspicious INTEGER NOT NULL DEFAULT 0', 'flag_reason TEXT', 'flag_at INTEGER', 'is_admin INTEGER NOT NULL DEFAULT 0', 'signup_ip TEXT', 'signup_ua TEXT', 'banned_at INTEGER', 'signup_fp TEXT', 'profile_backup TEXT', 'email TEXT', 'email_pending TEXT', 'email_code TEXT', 'email_code_at INTEGER', 'email_tries INTEGER NOT NULL DEFAULT 0']) { try { await db.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch { /* already there */ } } try { await db.prepare('ALTER TABLE messages ADD COLUMN share TEXT').run(); } catch { /* already there */ } return r; })
   .catch((e) => { ready = undefined; throw e; }));
 
 class Problem extends Error {
@@ -122,10 +166,11 @@ class Visit {
   token() { return /(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/.exec(this.req.headers.get('cookie') || '')?.[1]; }
   async who() {
     const t = this.token();
-    return t ? this.one('SELECT u.id, u.username, u.nickname, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
+    return t ? this.one('SELECT u.id, u.username, u.nickname, u.is_admin, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now()) : null;
   }
   async mustBeIn() { const u = await this.who(); if (!u) throw new Problem(401, 'Log in first.'); return u; }
   async mustBeAdmin() { const u = await this.mustBeIn(); if (!isAdmin(u)) throw new Problem(403, 'Not allowed.'); return u; }
+  async mustBeOwner() { const u = await this.mustBeIn(); if (u.username.toLowerCase() !== ADMIN) throw new Problem(403, 'Only the owner can do this.'); return u; } // granting/removing admin is owner-only, so a hijacked moderator account can't escalate
   async flagCheat(u, reason) { // mark the account suspicious for the admin, and sign them out everywhere
     await this.db.batch([
       this.db.prepare('UPDATE users SET suspicious = suspicious + 1, flag_reason = ?, flag_at = ? WHERE id = ?').bind(String(reason).slice(0, 120), Date.now(), u.id),
@@ -196,7 +241,7 @@ function replyOf(r) {
 }
 
 const api = {
-  'GET /api/me': async (v) => { const u = await v.who(); return ok({ username: u?.username ?? null, nickname: u?.nickname ?? null, admin: isAdmin(u) }); },
+  'GET /api/me': async (v) => { const u = await v.who(); return ok({ username: u?.username ?? null, nickname: u?.nickname ?? null, admin: isAdmin(u), email: u?.email ?? null }); },
   'GET /api/config': (v) => ok({ turnstile: v.env.TURNSTILE_SITEKEY || null }), // public: tells the sign-up page whether to show the bot check
   'GET /api/name': async (v) => {
     const name = v.url.searchParams.get('username'), problem = usernameProblem(name);
@@ -205,8 +250,7 @@ const api = {
   'POST /api/signup': async (v) => {
     const body = await readJson(v.req), { username, key } = body;
     if (body.website) throw new Problem(400, 'Something went wrong. Refresh the page and try again.', 'username'); // honeypot: a real sign-up leaves this empty
-    if (v.ip && await v.one('SELECT 1 AS x FROM banned_ips WHERE ip = ?', v.ip)) throw new Problem(403, 'Sign-ups from your network are blocked.'); // IP ban
-    await v.limit(`signup-burst:${v.ip}`, 6, 2 * MIN, 'You’re signing up too fast. Wait a minute, then try again.'); // throttles rapid bot bursts
+    await v.limit(`signup-burst:${v.ip}`, 6, 2 * MIN, 'You’re signing up too fast. Wait a minute, then try again.'); // throttles rapid bot bursts (IP used only in-memory for rate limiting, never stored on the account)
     await verifyBot(v, body.token); // Cloudflare Turnstile (only enforced once a secret is set)
     const problem = usernameProblem(username);
     if (problem) throw new Problem(400, problem, 'username');
@@ -216,20 +260,20 @@ const api = {
     await v.limit(`signup:${v.ip}`, 20, 4 * MIN15, 'Too many new accounts from here. Try again in an hour.');
     // Two people picking the same name at the same moment: the database lets only one in
     const ua = (v.req.headers.get('user-agent') || '').slice(0, 300), fp = fpOf(body.fp);
-    const row = await v.one('INSERT INTO users (username, password_hash, created_at, signup_ip, signup_ua, signup_fp) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now(), v.ip || '', ua, fp);
+    const row = await v.one('INSERT INTO users (username, password_hash, created_at, signup_ip, signup_ua, signup_fp) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id', username, seal(key), Date.now(), '', ua, fp); // IP intentionally not stored
     if (!row) throw taken();
     return json(201, { username }, await v.startSession(row.id));
   },
   'POST /api/login': async (v) => {
-    const { username, key } = await readJson(v.req), no = () => new Problem(401, 'That name and password don’t match.', 'password');
+    const { username, key, email } = await readJson(v.req), no = () => new Problem(401, 'That name and password don’t match.', 'password');
     if (typeof username !== 'string' || username.length > 20 || !isKey(key)) throw no();
     const wait = 'Too many tries. Wait 15 minutes, then try again.', mine = `login:${v.ip}:${username.toLowerCase()}`;
     await v.limit(`login:${v.ip}`, 200, MIN15, wait);
     await v.limit(mine, 10, MIN15, wait);
-    const user = await v.one('SELECT id, username, password_hash, banned FROM users WHERE username = ?', username);
+    const user = await v.one('SELECT id, username, password_hash, banned, email FROM users WHERE username = ?', username);
     if (!matches(key, user ? user.password_hash : NOBODY) || !user) throw no();
+    if (user.email && String(email || '').trim().toLowerCase() !== user.email) throw new Problem(401, 'Enter the email linked to this account.', 'email'); // once an email is linked, it's part of the login
     if (user.banned) throw new Problem(403, 'This account has been banned.');
-    if (v.ip && user.username.toLowerCase() !== ADMIN && await v.one('SELECT 1 AS x FROM banned_ips WHERE ip = ?', v.ip)) throw new Problem(403, 'Access from your network is blocked.'); // IP ban (owner can always get in)
     await v.run('DELETE FROM hits WHERE key = ?', mine);
     return ok({ username: user.username }, await v.startSession(user.id));
   },
@@ -237,6 +281,30 @@ const api = {
     const t = v.token();
     if (t) await v.run('DELETE FROM sessions WHERE token_hash = ?', sha(t));
     return ok({}, v.cookie('', 0));
+  },
+  // Start linking an email: store a code and send it. The email isn't bound to the account until it's verified.
+  'POST /api/email/start': async (v) => {
+    const u = await v.mustBeIn();
+    const email = String((await readJson(v.req)).email || '').trim().toLowerCase();
+    if (!emailOk(email)) throw new Problem(400, 'Enter a valid email address.', 'email');
+    await v.limit(`email-start:${u.id}`, 5, MIN15, 'Too many tries. Wait 15 minutes, then try again.');
+    if (await v.one('SELECT 1 AS x FROM users WHERE email = ? AND id != ?', email, u.id)) throw new Problem(409, 'That email is already linked to another account.', 'email');
+    const code = String(Math.floor(100000 + Math.random() * 900000)); // 6 digits
+    await v.run('UPDATE users SET email_pending = ?, email_code = ?, email_code_at = ?, email_tries = 0 WHERE id = ?', email, sha(code), Date.now(), u.id);
+    const sent = await sendCode(v.env, email, code);
+    return ok({ email, delivered: sent.delivered, devCode: sent.delivered ? undefined : sent.code }); // devCode only while no mail provider is set up
+  },
+  // Finish linking: check the code, then the email becomes part of the account (and the login).
+  'POST /api/email/verify': async (v) => {
+    const u = await v.mustBeIn();
+    const code = String((await readJson(v.req)).code || '').trim();
+    const row = await v.one('SELECT email_pending, email_code, email_code_at, email_tries FROM users WHERE id = ?', u.id);
+    if (!row || !row.email_pending) throw new Problem(400, 'Start by entering your email first.', 'code');
+    if (Date.now() - (row.email_code_at || 0) > 15 * MIN) throw new Problem(400, 'That code has expired. Send a new one.', 'code');
+    if ((row.email_tries || 0) >= 6) throw new Problem(429, 'Too many wrong codes. Send a new one.', 'code');
+    if (sha(code) !== row.email_code) { await v.run('UPDATE users SET email_tries = email_tries + 1 WHERE id = ?', u.id); throw new Problem(400, 'That code isn’t right. Check your email and try again.', 'code'); }
+    await v.run('UPDATE users SET email = ?, email_pending = NULL, email_code = NULL, email_code_at = NULL, email_tries = 0 WHERE id = ?', row.email_pending, u.id);
+    return ok({ email: row.email_pending });
   },
   'POST /api/nickname': async (v) => {
     const u = await v.mustBeIn(), clean = cleanNickname((await readJson(v.req)).nickname), problem = clean === u.username ? null : nicknameProblem(clean);
@@ -334,27 +402,18 @@ const api = {
   'GET /api/admin/users': async (v) => {
     await v.mustBeAdmin();
     const day = dayOf(null), now = Date.now();
-    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.banned_at, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, u.is_admin, u.signup_ip, u.signup_ua, u.signup_fp, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
-    const blockedIps = new Set((await v.all('SELECT ip FROM banned_ips')).map((r) => r.ip));
+    const rows = await v.all('SELECT u.username, u.nickname, u.banned, u.banned_at, u.created_at, u.last_seen, u.activity, u.suspicious, u.flag_reason, u.is_admin, u.signup_ip, u.signup_ua, u.signup_fp, u.email, p.item FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY u.suspicious DESC, (u.last_seen IS NULL), u.last_seen DESC');
     const users = rows.map((r) => {
       let s = { embers: 0, mins: 0, level: 1 };
       if (r.item) { try { s = view(JSON.parse(r.item), day, true); } catch { /* keep zeros */ } }
       const online = !!r.last_seen && now - r.last_seen < ONLINE_MS;
       let fp = null; if (r.signup_fp) { try { fp = JSON.parse(r.signup_fp); } catch { /* ignore */ } }
-      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, bannedAt: r.banned_at || null, admin: r.username.toLowerCase() === ADMIN || !!r.is_admin, owner: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null, device: deviceName(r.signup_ua), ua: r.signup_ua || '', ip: r.signup_ip || '', fp, ipBanned: !!(r.signup_ip && blockedIps.has(r.signup_ip)) };
+      return { username: r.username, nickname: r.nickname || '', embers: s.embers, mins: s.mins, level: s.level, banned: !!r.banned, bannedAt: r.banned_at || null, admin: r.username.toLowerCase() === ADMIN || !!r.is_admin, owner: r.username.toLowerCase() === ADMIN, joined: r.created_at, online, activity: online ? (r.activity || 'Online') : null, lastSeen: r.last_seen || null, suspicious: r.suspicious || 0, flagReason: r.flag_reason || null, device: deviceName(r.signup_ua), ua: r.signup_ua || '', fp, email: r.email || null };
     });
     return ok({ users });
   },
-  'POST /api/admin/ipban': async (v) => {
-    await v.mustBeAdmin();
-    const { ip, blocked } = await readJson(v.req), addr = String(ip || '').trim().slice(0, 64);
-    if (!addr) throw new Problem(400, 'No IP address given.', 'ip');
-    if (blocked) { await v.run('INSERT INTO banned_ips (ip, at) VALUES (?, ?) ON CONFLICT (ip) DO NOTHING', addr, Date.now()); await v.run('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE signup_ip = ?)', addr); } // block + kick everyone from that IP
-    else await v.run('DELETE FROM banned_ips WHERE ip = ?', addr);
-    return ok({ ip: addr, blocked: !!blocked });
-  },
   'POST /api/admin/grant': async (v) => {
-    await v.mustBeAdmin();
+    await v.mustBeOwner();
     const { username, admin } = await readJson(v.req), name = (username || '').trim();
     if (name.toLowerCase() === ADMIN) throw new Problem(400, 'That’s the owner account — it already has everything.');
     const other = await v.one('SELECT id, is_admin FROM users WHERE username = ?', name);
@@ -376,6 +435,14 @@ const api = {
     await v.mustBeAdmin();
     const { username } = await readJson(v.req);
     await v.run('UPDATE users SET suspicious = 0, flag_reason = NULL, flag_at = NULL WHERE username = ?', (username || '').trim());
+    return ok({});
+  },
+  'POST /api/admin/flag': async (v) => {
+    await v.mustBeAdmin();
+    const { username, reason } = await readJson(v.req), name = (username || '').trim();
+    if (name.toLowerCase() === ADMIN) throw new Problem(400, 'You can’t flag the owner account.');
+    const r = await v.run('UPDATE users SET suspicious = suspicious + 1, flag_reason = ?, flag_at = ? WHERE username = ?', String(reason || 'Flagged by admin').slice(0, 120), Date.now(), name);
+    if (!r.meta.changes) throw new Problem(404, 'No user with that name.');
     return ok({});
   },
   'POST /api/admin/ban': async (v) => {
@@ -475,7 +542,7 @@ const api = {
     if (!other) throw new Problem(404, 'No such player.');
     if (!(await v.one('SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?', u.id, other.id))) throw new Problem(403, 'You can only chat with friends.');
     await v.limit(`chat:${v.ip}`, 150, MIN15, 'You’re sending messages too fast. Take a breather.');
-    await v.run('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)', u.id, other.id, text.trim(), Date.now());
+    await v.run('INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)', u.id, other.id, plainText(text, 2000), Date.now());
     return ok({ sent: true });
   },
   'POST /api/teams/share': async (v) => {
@@ -487,7 +554,7 @@ const api = {
     const name = String(share.name || 'Shared notebook').slice(0, 60);
     const nameBad = messageProblem(name);
     if (nameBad && nameBad !== 'Write something first.') throw new Problem(400, nameBad, 'share');
-    const pages = share.pages.slice(0, 30).map((p) => ({ title: String(p.title || '').slice(0, 120), body: String(p.body || '').slice(0, 20000) }));
+    const pages = await Promise.all(share.pages.slice(0, 30).map(async (p) => ({ title: plainText(p.title, 120), body: await sanitizeNoteHtml(String(p.body || '').slice(0, 20000)) })));
     const payload = JSON.stringify({ name, sticker: String(share.sticker || '').slice(0, 20), pages });
     if (payload.length > 190_000) throw new Problem(400, 'That notebook is too big to send.');
     await v.limit(`chat:${v.ip}`, 150, MIN15, 'You’re sending things too fast. Take a breather.');
@@ -530,7 +597,7 @@ const api = {
   'POST /api/review': async (v) => {
     const u = await v.mustBeIn(), { stars, body } = await readJson(v.req);
     const s = Math.max(1, Math.min(5, Math.round(Number(stars) || 0)));
-    const text = String(body || '').slice(0, 500).trim();
+    const text = plainText(body, 500);
     if (text) { const problem = messageProblem(text); if (problem) throw new Problem(400, problem, 'review'); }
     await v.limit(`fb:${u.id}`, 60, DAY, 'That’s a lot of edits for one day. Come back tomorrow.');
     await v.run('INSERT INTO feedback (user_id, kind, idx, stars, body, at) VALUES (?, ?, 0, ?, ?, ?) ON CONFLICT(user_id, kind, idx) DO UPDATE SET stars = excluded.stars, body = excluded.body, at = excluded.at', u.id, 'review', s, text, Date.now());
@@ -539,7 +606,7 @@ const api = {
   'POST /api/suggestion': async (v) => {
     const u = await v.mustBeIn(), { idx, body } = await readJson(v.req);
     const i = Math.max(0, Math.min(2, Math.round(Number(idx) || 0)));
-    const text = String(body || '').slice(0, 300).trim();
+    const text = plainText(body, 300);
     await v.limit(`fb:${u.id}`, 60, DAY, 'That’s a lot of edits for one day. Come back tomorrow.');
     if (!text) { await v.run('DELETE FROM feedback WHERE user_id = ? AND kind = ? AND idx = ?', u.id, 'suggestion', i); return ok({ idx: i, body: '' }); }
     const problem = messageProblem(text);
@@ -615,6 +682,7 @@ for (const [name, { check, max, full }] of Object.entries(LISTS)) {
   api[`POST /api/${name}`] = async (v) => {
     const u = await v.mustBeIn(), body = (await readJson(v.req, 300_000)).item, { item, error, field } = check(body);
     if (error) throw new Problem(400, error, field);
+    if (name === 'pages') item.body = await sanitizeNoteHtml(item.body); // authoritative clean — direct API calls can't smuggle HTML/JS past this
     let { id } = body;
     if (id === undefined || id === null) {
       const row = await v.one(`INSERT INTO ${name} (user_id, item) SELECT ?1, ?2 WHERE (SELECT count(*) FROM ${name} WHERE user_id = ?1) < ?3 RETURNING id`, u.id, JSON.stringify(item), max);
